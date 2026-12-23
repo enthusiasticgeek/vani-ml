@@ -29,7 +29,7 @@
 // Prepends a column of 1s to X_flat (n_obs x n_pred -> n_obs x (n_pred+1),
 // new column 0 = intercept). NO #[wcet]: n_obs/n_pred are runtime values.
 // WCET formula: ~20 + n_obs * (1 + n_pred) * ~5 cycles.
-#[bounded_stack(bytes = 136)]
+#[bounded_stack(bytes=168)]
 fn linreg_add_intercept(X_flat: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let i: i64 = 0;
@@ -48,13 +48,13 @@ fn linreg_add_intercept(X_flat: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f6
 // Ordinary least squares fit: beta = (XtX)^-1 Xty. Pass an intercept
 // column yourself (see linreg_add_intercept) if you want one -- same
 // convention as the underlying probability::mlr_fit.
-#[bounded_stack(bytes = 792)]
+#[bounded_stack(bytes=824)]
 fn linreg_fit(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     return probability::mlr_fit(X_flat, y, n_obs, n_pred);
 }
 
 // Predicted values: y_hat = X beta.
-#[bounded_stack(bytes = 336)]
+#[bounded_stack(bytes=368)]
 fn linreg_predict(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     return probability::mlr_predict(X_flat, beta, n_obs, n_pred);
 }
@@ -83,7 +83,7 @@ fn linreg_r_squared(y: ref Vec<f64>, y_hat: ref Vec<f64>) -> f64 {
 // O(n_obs*n_pred) loop, not worth a whole dependency.
 // NO #[wcet]: n_obs/n_pred are runtime values.
 // WCET formula: ~20 + n_obs * n_pred * ~5 cycles.
-#[bounded_stack(bytes = 160)]
+#[bounded_stack(bytes=192)]
 fn _logreg_linear_combo(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     let z: Vec<f64> = vec();
     let i: i64 = 0;
@@ -101,7 +101,7 @@ fn _logreg_linear_combo(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_
 }
 
 // Predicted probabilities: sigmoid(X beta).
-#[bounded_stack(bytes = 312)]
+#[bounded_stack(bytes=344)]
 fn logreg_predict_proba(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     let z: Vec<f64> = _logreg_linear_combo(X_flat, beta, n_obs, n_pred);
     let p: Vec<f64> = vec();
@@ -114,7 +114,7 @@ fn logreg_predict_proba(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_
 }
 
 // Thresholded 0/1 predictions (threshold typically 0.5).
-#[bounded_stack(bytes = 472)]
+#[bounded_stack(bytes=504)]
 fn logreg_predict(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: i64, threshold: f64) -> Vec<f64> {
     let p: Vec<f64> = logreg_predict_proba(X_flat, beta, n_obs, n_pred);
     let out: Vec<f64> = vec();
@@ -135,7 +135,7 @@ fn logreg_predict(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: 
 // x0 is the starting beta (pass a zero vector of length n_pred if unsure).
 // NO #[wcet]: max_iter/n_obs/n_pred are runtime values.
 // WCET formula: ~20 + max_iter * O(n_obs * n_pred).
-#[bounded_stack(bytes = 592)]
+#[bounded_stack(bytes=624)]
 fn logreg_fit(
     X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_pred: i64,
     x0: ref Vec<f64>, alpha: f64, max_iter: i64
@@ -364,7 +364,7 @@ struct TrainTestSplit {
 // split reproducible -- same seed + same data -> same split.
 // NO #[wcet]: n_obs/n_dim are runtime values.
 // WCET formula: ~30 + n_obs * (1 + n_dim) * ~5 cycles.
-#[bounded_stack(bytes = 336)]
+#[bounded_stack(bytes=368)]
 fn train_test_split(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_dim: i64, test_frac: f64, seed: i64) -> TrainTestSplit {
     let _seeded: i64 = seed_rng(seed as u64);
     let idx: Vec<i64> = vec();
@@ -515,7 +515,7 @@ struct StandardScaler {
 
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles (two passes over the
 // data). NO #[wcet]: n_obs/n_dim are runtime values.
-#[bounded_stack(bytes = 240)]
+#[bounded_stack(bytes=272)]
 fn standardize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> StandardScaler {
     let means: Vec<f64> = vec();
     let d0: i64 = 0;
@@ -552,7 +552,7 @@ fn standardize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> StandardScal
 // weighted_variance-style near-zero-denominator checks elsewhere in the
 // Kosh ecosystem (see vani-probability's weighted_variance).
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles.
-#[bounded_stack(bytes = 160)]
+#[bounded_stack(bytes=184)]
 fn standardize_apply(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64, scaler: ref StandardScaler) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let i: i64 = 0;
@@ -581,7 +581,7 @@ struct MinMaxScaler {
 }
 
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles.
-#[bounded_stack(bytes = 232)]
+#[bounded_stack(bytes=240)]
 fn normalize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> MinMaxScaler {
     let mins: Vec<f64> = vec();
     let maxs: Vec<f64> = vec();
@@ -610,7 +610,7 @@ fn normalize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> MinMaxScaler {
 // constant column (max ~ min) maps to 0.0 everywhere rather than dividing
 // by ~0.
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles.
-#[bounded_stack(bytes = 168)]
+#[bounded_stack(bytes=184)]
 fn normalize_apply(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64, scaler: ref MinMaxScaler) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let i: i64 = 0;
@@ -635,7 +635,7 @@ fn normalize_apply(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64, scaler: ref Min
 // in [0, n_classes) -- not checked at runtime, same convention as every
 // other unenforced range assumption in this ecosystem.
 // WCET formula: ~20 + len(labels) * n_classes * ~5 cycles.
-#[bounded_stack(bytes = 152)]
+#[bounded_stack(bytes=168)]
 fn one_hot_encode(labels: ref Vec<i64>, n_classes: i64) -> Vec<f64> {
     let n: i64 = len(labels) as i64;
     let out: Vec<f64> = vec();
@@ -690,7 +690,7 @@ struct KFoldSplit {
 // NO #[wcet]: n_obs/n_dim/k are runtime values.
 // WCET formula: ~30 + n_obs * (1 + n_dim) * ~5 cycles, same order as
 // train_test_split.
-#[bounded_stack(bytes = 400)]
+#[bounded_stack(bytes=432)]
 fn k_fold_split(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_dim: i64, k: i64, fold: i64, seed: i64) -> KFoldSplit {
     assert fold >= 0 && fold < k;
     let _seeded: i64 = seed_rng(seed as u64);
@@ -820,28 +820,28 @@ struct GraphNode {
 
 // ── Construction ─────────────────────────────────────────────────────────
 
-#[bounded_stack(bytes = 56)]
+#[bounded_stack(bytes=88)]
 #[wcet(cycles = 85)]
 fn graph_arena_new() -> Vec<GraphNode> {
     return vec();
 }
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 36)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=45)]
 fn graph_const(arena: mut ref Vec<GraphNode>, v: f64) -> i64 {
     push(arena, GraphNode { kind: 0, value: v, left: 0 - 1, right: 0 - 1 });
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 36)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=45)]
 fn graph_param(arena: mut ref Vec<GraphNode>, v: f64) -> i64 {
     push(arena, GraphNode { kind: 1, value: v, left: 0 - 1, right: 0 - 1 });
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 60)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=81)]
 fn graph_add(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     assert b >= 0 && b < (len(arena) as i64);
@@ -849,8 +849,8 @@ fn graph_add(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 60)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=81)]
 fn graph_sub(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     assert b >= 0 && b < (len(arena) as i64);
@@ -858,8 +858,8 @@ fn graph_sub(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 60)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=81)]
 fn graph_mul(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     assert b >= 0 && b < (len(arena) as i64);
@@ -867,8 +867,8 @@ fn graph_mul(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 60)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=81)]
 fn graph_div(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     assert b >= 0 && b < (len(arena) as i64);
@@ -878,8 +878,8 @@ fn graph_div(arena: mut ref Vec<GraphNode>, a: i64, b: i64) -> i64 {
 
 // Unary: right stays -1, arity is a pure function of kind (never stored
 // per-node), matching vani-symbolic's Neg convention exactly.
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 48)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=63)]
 fn graph_neg(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     push(arena, GraphNode { kind: 6, value: 0.0, left: a, right: 0 - 1 });
@@ -889,8 +889,8 @@ fn graph_neg(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
 // Mutates a Param leaf's stored value in place -- the hook a future
 // optimizer step calls between training iterations. Asserts Param, not
 // Const: mutating what's meant to be a fixed constant is a caller bug.
-#[bounded_stack(bytes = 96)]
-#[wcet(cycles = 68)]
+#[bounded_stack(bytes=128)]
+#[wcet(cycles=80)]
 fn graph_set_value(arena: mut ref Vec<GraphNode>, idx: i64, v: f64) -> i64 {
     assert idx >= 0 && idx < (len(arena) as i64);
     assert arena[idx].kind == 1;
@@ -909,7 +909,7 @@ fn graph_set_value(arena: mut ref Vec<GraphNode>, idx: i64, v: f64) -> i64 {
 // right's value).
 // NO #[wcet]: len(arena) is a runtime value.
 // WCET formula: ~25 * (number of nodes in the arena).
-#[bounded_stack(bytes = 160)]
+#[bounded_stack(bytes=192)]
 fn graph_forward(arena: ref Vec<GraphNode>) -> Vec<f64> {
     let n: i64 = len(arena) as i64;
     let values: Vec<f64> = vec();
@@ -959,7 +959,7 @@ fn graph_forward(arena: ref Vec<GraphNode>) -> Vec<f64> {
 // node's incoming gradient is final before its own backward step runs.
 // NO #[wcet]: len(arena) is a runtime value.
 // WCET formula: ~30 * (number of nodes in the arena).
-#[bounded_stack(bytes = 200)]
+#[bounded_stack(bytes=232)]
 fn graph_backward(arena: ref Vec<GraphNode>, values: ref Vec<f64>, root: i64) -> Vec<f64> {
     let n: i64 = len(arena) as i64;
     assert root >= 0 && root < n;
@@ -1039,32 +1039,32 @@ fn graph_backward(arena: ref Vec<GraphNode>, values: ref Vec<f64>, root: i64) ->
 // sigmoid not softmax) -- multi-class support is a real future phase,
 // not silently dropped scope.
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 48)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=63)]
 fn graph_relu(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     push(arena, GraphNode { kind: 7, value: 0.0, left: a, right: 0 - 1 });
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 48)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=63)]
 fn graph_sigmoid(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     push(arena, GraphNode { kind: 8, value: 0.0, left: a, right: 0 - 1 });
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 48)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=63)]
 fn graph_tanh(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     push(arena, GraphNode { kind: 9, value: 0.0, left: a, right: 0 - 1 });
     return (len(arena) as i64) - 1;
 }
 
-#[bounded_stack(bytes = 56)]
-#[wcet(cycles = 48)]
+#[bounded_stack(bytes=88)]
+#[wcet(cycles=63)]
 fn graph_log(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
     assert a >= 0 && a < (len(arena) as i64);
     push(arena, GraphNode { kind: 10, value: 0.0, left: a, right: 0 - 1 });
@@ -1081,7 +1081,7 @@ fn graph_log(arena: mut ref Vec<GraphNode>, a: i64) -> i64 {
 // Param).
 // NO #[wcet]: len(inputs) is a runtime value.
 // WCET formula: ~20 + len(inputs) * (2 * graph_mul's 60 + graph_add's 60).
-#[bounded_stack(bytes = 184)]
+#[bounded_stack(bytes=216)]
 fn graph_dense(arena: mut ref Vec<GraphNode>, inputs: ref Vec<i64>, weights: ref Vec<i64>, bias: i64) -> i64 {
     let n: i64 = len(inputs) as i64;
     assert n == (len(weights) as i64);
@@ -1104,7 +1104,7 @@ fn graph_dense(arena: mut ref Vec<GraphNode>, inputs: ref Vec<i64>, weights: ref
 // NO #[wcet]: len(preds) is a runtime value.
 // WCET formula: ~20 + len(preds) * (graph_const's 36 + graph_sub's 60 +
 // graph_mul's 60 + graph_add's 60).
-#[bounded_stack(bytes = 216)]
+#[bounded_stack(bytes=248)]
 fn graph_mse_loss(arena: mut ref Vec<GraphNode>, preds: ref Vec<i64>, targets: ref Vec<f64>) -> i64 {
     let n: i64 = len(preds) as i64;
     assert n == (len(targets) as i64);
@@ -1128,8 +1128,8 @@ fn graph_mse_loss(arena: mut ref Vec<GraphNode>, preds: ref Vec<i64>, targets: r
 // y*log(p) + (1-y)*log(1-p). Factored out of graph_binary_cross_entropy_
 // loss below purely to keep that function's own loop body short --
 // still just primitive-op composition, not a new node kind.
-#[bounded_stack(bytes = 192)]
-#[wcet(cycles = 512)]
+#[bounded_stack(bytes=224)]
+#[wcet(cycles=656)]
 fn _graph_bce_term(arena: mut ref Vec<GraphNode>, pred: i64, target: f64, one: i64) -> i64 {
     let y: i64 = graph_const(arena, target);
     let one_minus_y: i64 = graph_sub(arena, one, y);
@@ -1147,7 +1147,7 @@ fn _graph_bce_term(arena: mut ref Vec<GraphNode>, pred: i64, target: f64, one: i
 // {0.0, 1.0}, same convention as this package's existing logreg_* API.
 // NO #[wcet]: len(preds) is a runtime value.
 // WCET formula: ~30 + len(preds) * _graph_bce_term's ~350.
-#[bounded_stack(bytes = 328)]
+#[bounded_stack(bytes=360)]
 fn graph_binary_cross_entropy_loss(arena: mut ref Vec<GraphNode>, preds: ref Vec<i64>, targets: ref Vec<f64>) -> i64 {
     let n: i64 = len(preds) as i64;
     assert n == (len(targets) as i64);
@@ -1200,7 +1200,7 @@ fn graph_binary_cross_entropy_loss(arena: mut ref Vec<GraphNode>, preds: ref Vec
 // estimates), so no state struct needed.
 // NO #[wcet]: len(params) is a runtime value.
 // WCET formula: ~20 + len(params) * (graph_set_value's 68 + ~10).
-#[bounded_stack(bytes = 248)]
+#[bounded_stack(bytes=280)]
 fn graph_sgd_step(arena: mut ref Vec<GraphNode>, params: ref Vec<i64>, grads: ref Vec<f64>, lr: f64) -> i64 {
     let n: i64 = len(params) as i64;
     let i: i64 = 0;
@@ -1221,7 +1221,7 @@ struct MomentumState {
 // Zero-initialized momentum state for `n_params` trainable parameters
 // (same length as the `params` Vec a caller will pass to
 // graph_momentum_step, NOT the arena's own length).
-#[bounded_stack(bytes = 112)]
+#[bounded_stack(bytes=144)]
 fn momentum_state_new(n_params: i64) -> MomentumState {
     let velocity: Vec<f64> = vec();
     let i: i64 = 0;
@@ -1236,7 +1236,7 @@ fn momentum_state_new(n_params: i64) -> MomentumState {
 // typically ~0.9 (fraction of the previous step's velocity retained).
 // NO #[wcet]: len(params) is a runtime value.
 // WCET formula: ~20 + len(params) * (graph_set_value's 68 + ~15).
-#[bounded_stack(bytes = 320)]
+#[bounded_stack(bytes=352)]
 fn graph_momentum_step(arena: mut ref Vec<GraphNode>, params: ref Vec<i64>, grads: ref Vec<f64>, state: ref MomentumState, lr: f64, beta: f64) -> MomentumState {
     let n: i64 = len(params) as i64;
     let new_velocity: Vec<f64> = vec();
@@ -1263,7 +1263,7 @@ struct AdamState {
 // counter t=0 (graph_adam_step increments it internally on the FIRST
 // call, so bias correction is against t=1, not t=0 -- 1 - beta^0 = 0
 // would divide by zero).
-#[bounded_stack(bytes = 160)]
+#[bounded_stack(bytes=168)]
 fn adam_state_new(n_params: i64) -> AdamState {
     let m: Vec<f64> = vec();
     let v: Vec<f64> = vec();
@@ -1282,7 +1282,7 @@ fn adam_state_new(n_params: i64) -> AdamState {
 // use a larger eps if a param's true v_hat could legitimately be ~0).
 // NO #[wcet]: len(params) is a runtime value.
 // WCET formula: ~30 + len(params) * (graph_set_value's 68 + ~35).
-#[bounded_stack(bytes = 424)]
+#[bounded_stack(bytes=456)]
 fn graph_adam_step(arena: mut ref Vec<GraphNode>, params: ref Vec<i64>, grads: ref Vec<f64>, state: ref AdamState, lr: f64, beta1: f64, beta2: f64, eps: f64) -> AdamState {
     let t_new: i64 = state.t + 1;
     let t_f: f64 = t_new as f64;
@@ -1340,7 +1340,7 @@ fn graph_adam_step(arena: mut ref Vec<GraphNode>, params: ref Vec<i64>, grads: r
 // NO #[wcet]: n is a runtime value.
 // WCET formula: ~20 + n * ~15 cycles (one rand_in_range + one vec_swap
 // per element).
-#[bounded_stack(bytes = 144)]
+#[bounded_stack(bytes=176)]
 fn shuffled_indices(n: i64, seed: i64) -> Vec<i64> {
     let _seeded: i64 = seed_rng(seed as u64);
     let idx: Vec<i64> = vec();

@@ -14,7 +14,7 @@ fn close_loose(a: f64, b: f64) -> bool {
 
 // Analytic Hessian of rosenbrock_fn, for exercising newton_nd's
 // analytic-callback path independently from hessian_fd.
-#[bounded_stack(bytes = 120)]
+#[bounded_stack(bytes=144)]
 fn hessian_analytic_rosenbrock(x: ref Vec<f64>, n: i64) -> Vec<f64> {
     let h00: f64 = 2.0 - 400.0 * x[1] + 1200.0 * x[0] * x[0];
     let h01: f64 = 0.0 - 400.0 * x[0];

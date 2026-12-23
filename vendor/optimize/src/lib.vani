@@ -1,6 +1,6 @@
 // vani-optimize  v0.1.0 — numerical optimization library
 //
-// IMPORTANT — do NOT reimplement vāṇी compiler builtins.
+// IMPORTANT — do NOT reimplement vāṇī compiler builtins.
 // Already available as builtins (call directly, never redeclare here):
 //   abs sqrt exp log pow
 //
@@ -35,7 +35,7 @@ fn sphere_fn(x: ref Vec<f64>, n: i64) -> f64 {
 }
 
 // Analytic gradient of sphere_fn: 2x. WCET = 20 + n * ~10 cycles.
-#[bounded_stack(bytes = 112)]
+#[bounded_stack(bytes=144)]
 fn sphere_grad(x: ref Vec<f64>, n: i64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let i: i64 = 0;
@@ -50,7 +50,7 @@ fn sphere_grad(x: ref Vec<f64>, n: i64) -> Vec<f64> {
 // Nonconvex; global minimum 0 at (1,1). The classic hard test case for
 // gradient-based optimizers -- a long, narrow, curved valley.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 45)]
+#[wcet(cycles=74)]
 fn rosenbrock_fn(x: ref Vec<f64>, n: i64) -> f64 {
     let a: f64 = 1.0 - x[0];
     let b: f64 = x[1] - x[0] * x[0];
@@ -58,8 +58,8 @@ fn rosenbrock_fn(x: ref Vec<f64>, n: i64) -> f64 {
 }
 
 // Analytic gradient of rosenbrock_fn.
-#[bounded_stack(bytes = 112)]
-#[wcet(cycles = 166)]
+#[bounded_stack(bytes=144)]
+#[wcet(cycles=211)]
 fn rosenbrock_grad(x: ref Vec<f64>, n: i64) -> Vec<f64> {
     let dx: f64 = 0.0 - 2.0 * (1.0 - x[0]) - 400.0 * x[0] * (x[1] - x[0] * x[0]);
     let dy: f64 = 200.0 * (x[1] - x[0] * x[0]);
@@ -74,7 +74,7 @@ fn rosenbrock_grad(x: ref Vec<f64>, n: i64) -> Vec<f64> {
 // available; prefer the analytic gradient when you have one (cheaper, exact).
 // NO #[wcet]: two O(n) passes plus n indirect calls to f (a runtime
 // parameter -- WCET = 20 + n * (2 indirect calls + a few ops)).
-#[bounded_stack(bytes = 192)]
+#[bounded_stack(bytes=224)]
 fn grad_fd(f: fn(ref Vec<f64>, i64) -> f64, x: ref Vec<f64>, n: i64, h: f64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let xp: Vec<f64> = vec();
@@ -102,7 +102,7 @@ fn grad_fd(f: fn(ref Vec<f64>, i64) -> f64, x: ref Vec<f64>, n: i64, h: f64) -> 
 // via the 4-point mixed-partial formula. O(n²) function evaluations.
 // NO #[wcet]: nested i/j loop over the n x n Hessian, each cell calling f
 // (a runtime parameter) up to 4 times -- WCET = 20 + O(n^2) indirect calls.
-#[bounded_stack(bytes = 264)]
+#[bounded_stack(bytes=296)]
 fn hessian_fd(f: fn(ref Vec<f64>, i64) -> f64, x: ref Vec<f64>, n: i64, h: f64) -> Vec<f64> {
     let xp: Vec<f64> = vec();
     let i0: i64 = 0;
@@ -160,7 +160,7 @@ fn hessian_fd(f: fn(ref Vec<f64>, i64) -> f64, x: ref Vec<f64>, n: i64, h: f64) 
 }
 
 // WCET = 20 + n * ~10 cycles.
-#[bounded_stack(bytes = 88)]
+#[bounded_stack(bytes=120)]
 fn _vec_norm2(x: ref Vec<f64>, n: i64) -> f64 {
     let s: f64 = 0.0;
     let i: i64 = 0;
@@ -184,7 +184,7 @@ fn _dot_n(x: ref Vec<f64>, y: ref Vec<f64>, n: i64) -> f64 {
 }
 
 // WCET = 20 + n^2 * ~5 cycles.
-#[bounded_stack(bytes = 152)]
+#[bounded_stack(bytes=184)]
 fn _mat_vec_mul_n(A: ref Vec<f64>, x: ref Vec<f64>, n: i64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let i: i64 = 0;
@@ -208,7 +208,7 @@ fn _mat_vec_mul_n(A: ref Vec<f64>, x: ref Vec<f64>, n: i64) -> Vec<f64> {
 // curvature. Prefer gradient_descent_backtracking when in doubt. WCET =
 // 20 + n (copy) + max_iter * (grad_f indirect call + O(n) update + a
 // _vec_norm2 call) -- O(max_iter * n).
-#[bounded_stack(bytes = 296)]
+#[bounded_stack(bytes=328)]
 fn gradient_descent_fixed(
     f: fn(ref Vec<f64>, i64) -> f64,
     grad_f: fn(ref Vec<f64>, i64) -> Vec<f64>,
@@ -304,6 +304,118 @@ fn gradient_descent_backtracking(
     return x;
 }
 
+// ── Closure-accepting variants (v0.1.5, 2026-07-25) ─────────────────────────
+// Ref-capturing closures v3 (see vani-compiler's
+// docs/ref_capturing_closures_design.md and kosh-index/ROADMAP.md's "ML
+// tier"): the three functions above take a plain `fn(ref Vec<f64>, i64) ->
+// ...` function-pointer type, which cannot receive a closure that captures
+// data by reference (e.g. a training-data Vec) -- vāṇī's `Closure` and
+// `fn` types don't implicitly coerce into each other, confirmed by direct
+// test. These `_closure` variants are mechanical copies of the three
+// functions above with `Closure` parameter types instead, added
+// ADDITIVELY -- the original `fn`-typed functions are untouched, so every
+// existing caller (including this package's own tests/examples, which
+// pass plain top-level functions like `sphere_fn`) keeps compiling
+// unchanged. This is why it's a minor version bump, not a breaking major
+// one.
+//
+// Motivating case: a caller wants to minimize an objective parameterized
+// by data it owns (e.g. logistic regression's cross-entropy loss over a
+// training set) without that data being a global or duplicated into every
+// call site -- `fn(ref Vec<f64>, i64) -> f64` has no slot for it, but
+// `fn(x: i64) -> f64 [ref training_data] { ... }` does, once it's passed
+// through a `Closure`-typed parameter instead.
+
+// Closure-accepting `gradient_descent_fixed`. See that function's doc
+// comment for the algorithm; this differs only in `f`/`grad_f`'s type.
+#[bounded_stack(bytes=344)]
+fn gradient_descent_fixed_closure(
+    f: Closure(ref Vec<f64>, i64) -> f64,
+    grad_f: Closure(ref Vec<f64>, i64) -> Vec<f64>,
+    x0: ref Vec<f64>, n: i64, alpha: f64, max_iter: i64, tol: f64
+) -> Vec<f64> {
+    let x: Vec<f64> = vec();
+    let i0: i64 = 0;
+    while i0 < n {
+        push(mut ref x, x0[i0]);
+        i0 = i0 + 1;
+    }
+    let iter: i64 = 0;
+    while iter < max_iter {
+        let g: Vec<f64> = grad_f(ref x, n);
+        if _vec_norm2(ref g, n) < tol { break; }
+        let i: i64 = 0;
+        while i < n {
+            set(mut ref x, i, x[i] - alpha * g[i]);
+            i = i + 1;
+        }
+        iter = iter + 1;
+    }
+    return x;
+}
+
+// Closure-accepting `armijo_line_search`. See that function's doc comment.
+#[bounded_stack(bytes = 320)]
+fn armijo_line_search_closure(
+    f: Closure(ref Vec<f64>, i64) -> f64,
+    x: ref Vec<f64>, n: i64,
+    direction: ref Vec<f64>, grad: ref Vec<f64>,
+    alpha0: f64, c1: f64, rho: f64, max_ls_iter: i64
+) -> f64 {
+    let fx: f64 = f(x, n);
+    let slope: f64 = _dot_n(grad, direction, n);
+    let alpha: f64 = alpha0;
+    let iter: i64 = 0;
+    while iter < max_ls_iter {
+        let xt: Vec<f64> = vec();
+        let i: i64 = 0;
+        while i < n {
+            push(mut ref xt, x[i] + alpha * direction[i]);
+            i = i + 1;
+        }
+        let ft: f64 = f(ref xt, n);
+        if ft <= fx + c1 * alpha * slope { return alpha; }
+        alpha = alpha * rho;
+        iter = iter + 1;
+    }
+    return alpha;
+}
+
+// Closure-accepting `gradient_descent_backtracking`. See that function's
+// doc comment.
+#[bounded_stack(bytes = 584)]
+fn gradient_descent_backtracking_closure(
+    f: Closure(ref Vec<f64>, i64) -> f64,
+    grad_f: Closure(ref Vec<f64>, i64) -> Vec<f64>,
+    x0: ref Vec<f64>, n: i64, max_iter: i64, tol: f64
+) -> Vec<f64> {
+    let x: Vec<f64> = vec();
+    let i0: i64 = 0;
+    while i0 < n {
+        push(mut ref x, x0[i0]);
+        i0 = i0 + 1;
+    }
+    let iter: i64 = 0;
+    while iter < max_iter {
+        let g: Vec<f64> = grad_f(ref x, n);
+        if _vec_norm2(ref g, n) < tol { break; }
+        let d: Vec<f64> = vec();
+        let j: i64 = 0;
+        while j < n {
+            push(mut ref d, 0.0 - g[j]);
+            j = j + 1;
+        }
+        let alpha: f64 = armijo_line_search_closure(f, ref x, n, ref d, ref g, 1.0, 1.0e-4, 0.5, 50);
+        let k: i64 = 0;
+        while k < n {
+            set(mut ref x, k, x[k] + alpha * d[k]);
+            k = k + 1;
+        }
+        iter = iter + 1;
+    }
+    return x;
+}
+
 // Newton's method in N dimensions, given analytic gradient and Hessian
 // callbacks. Quadratic convergence near the optimum -- validated to converge
 // to machine precision on Rosenbrock in a handful of iterations from a
@@ -312,7 +424,7 @@ fn gradient_descent_backtracking(
 // Hessian; can fail far from a solution or with an indefinite Hessian.
 // WCET = 20 + n (copy) + max_iter * (grad_f + hess_f indirect calls +
 // mat_solve's O(n^3) Gaussian elimination) -- O(max_iter * n^3).
-#[bounded_stack(bytes = 784)]
+#[bounded_stack(bytes=816)]
 fn newton_nd(
     f: fn(ref Vec<f64>, i64) -> f64,
     grad_f: fn(ref Vec<f64>, i64) -> Vec<f64>,
@@ -353,7 +465,7 @@ fn newton_nd(
 // max_iter * (grad_fd's O(n) + hessian_fd's O(n^2) indirect calls +
 // mat_solve's O(n^3)) -- O(max_iter * n^3), same order as newton_nd but
 // with a bigger constant from the finite-difference evaluations.
-#[bounded_stack(bytes = 776)]
+#[bounded_stack(bytes=808)]
 fn newton_nd_fd(
     f: fn(ref Vec<f64>, i64) -> f64,
     x0: ref Vec<f64>, n: i64, max_iter: i64, tol: f64, h: f64
@@ -391,7 +503,7 @@ fn newton_nd_fd(
 // Derivative-free and simple; converges slower than gradient methods but is
 // a robust baseline with no line search to tune. WCET = 20 + n (copy) +
 // max_iter * n * (2 indirect calls to f) -- O(max_iter * n).
-#[bounded_stack(bytes = 240)]
+#[bounded_stack(bytes=272)]
 fn coordinate_descent(
     f: fn(ref Vec<f64>, i64) -> f64,
     x0: ref Vec<f64>, n: i64, alpha: f64, max_iter: i64, tol: f64, h: f64
@@ -431,7 +543,7 @@ fn coordinate_descent(
 // Closed-form minimizer: x = -Q⁻¹b (the unique stationary point of a convex
 // quadratic). Exact, no iteration. WCET = 20 + n (negate) + mat_solve's
 // O(n^3) Gaussian elimination -- O(n^3).
-#[bounded_stack(bytes = 608)]
+#[bounded_stack(bytes=640)]
 fn quadratic_minimize(Q: ref Vec<f64>, b: ref Vec<f64>, n: i64) -> Vec<f64> {
     let neg_b: Vec<f64> = vec();
     let i: i64 = 0;
@@ -448,7 +560,7 @@ fn quadratic_minimize(Q: ref Vec<f64>, b: ref Vec<f64>, n: i64) -> Vec<f64> {
 // multiple of the identity; slower for ill-conditioned Q. WCET = 20 + n
 // (copy) + max_iter * (2 * _mat_vec_mul_n's O(n^2) + O(n) work) --
 // O(max_iter * n^2).
-#[bounded_stack(bytes = 424)]
+#[bounded_stack(bytes=456)]
 fn steepest_descent_quadratic(Q: ref Vec<f64>, b: ref Vec<f64>, x0: ref Vec<f64>, n: i64, max_iter: i64, tol: f64) -> Vec<f64> {
     let x: Vec<f64> = vec();
     let i0: i64 = 0;
@@ -487,7 +599,7 @@ fn steepest_descent_quadratic(Q: ref Vec<f64>, b: ref Vec<f64>, x0: ref Vec<f64>
 // Penalized objective value at x for a given penalty weight mu. WCET =
 // 20 + 2 indirect calls (f, g).
 #[bounded_stack(bytes = 104)]
-#[wcet(cycles = 52)]
+#[wcet(cycles=68)]
 fn penalty_value(
     f: fn(ref Vec<f64>, i64) -> f64,
     g: fn(ref Vec<f64>, i64) -> f64,
@@ -530,7 +642,7 @@ fn penalty_grad_fd(
 }
 
 // Backtracking Armijo line search specialized to the penalized objective
-// (inlined rather than reusing armijo_line_search generically, since vāṇी
+// (inlined rather than reusing armijo_line_search generically, since vāṇī
 // has no closures to bake `mu` into a plain function-pointer callback).
 // IMPORTANT: a fixed step size here reliably diverges once mu grows large
 // (the penalized gradient's magnitude scales with mu) -- always use this
@@ -630,7 +742,7 @@ fn penalty_method_minimize(
 // with a fixed constant factor. Still UNBOUNDED to the checker (`while
 // iter < max_iter` isn't a `for` loop with const bounds even though
 // max_iter itself is a literal 200 here).
-#[bounded_stack(bytes = 521)]
+#[bounded_stack(bytes=553)]
 fn simplex_solve(c: ref Vec<f64>, A: ref Vec<f64>, b: ref Vec<f64>, n_vars: i64, n_constraints: i64) -> Vec<f64> {
     let m: i64 = n_constraints;
     let n: i64 = n_vars;
@@ -758,4 +870,327 @@ fn simplex_solve(c: ref Vec<f64>, A: ref Vec<f64>, b: ref Vec<f64>, n_vars: i64,
 #[bounded_stack(bytes = 160)]
 fn simplex_value(c: ref Vec<f64>, x: ref Vec<f64>, n_vars: i64) -> f64 {
     return _dot_n(c, x, n_vars);
+}
+
+// ── Two-phase simplex (Phase I for infeasible-at-origin LPs) ────────────────
+
+// Shared pivot loop for a maximize-encoded tableau (row 0 holds -c_j
+// reduced against the current basis; rows 1..height are constraints with
+// RHS in the last column). Only columns [0, max_col) are eligible to
+// enter the basis -- callers exclude artificial-variable columns by
+// passing max_col = n_vars + n_constraints, so Phase 2 (and Phase 1
+// itself) never re-selects an artificial to enter. Identical logic to
+// simplex_solve's own inline pivot loop; factored out here so
+// simplex_solve_phase1 can run it twice (once per phase) without
+// duplicating the ~30-line loop body. Returns 0 (unit substitute),
+// matching sparse_coo_push's mut-ref-only-procedure convention.
+// NO #[wcet]: the pivot loop's iteration cap (200) is a hardcoded
+// internal constant, but each iteration still does O(height*width) work
+// -- same "UNBOUNDED to the checker despite a literal cap" situation as
+// simplex_solve's own loop.
+#[bounded_stack(bytes=304)]
+fn _simplex_pivot(T: mut ref Vec<f64>, width: i64, height: i64, max_col: i64) -> i64 {
+    let max_iter: i64 = 200;
+    let iter: i64 = 0;
+    while iter < max_iter {
+        let q: i64 = 0 - 1;
+        let best: f64 = 0.0 - 1.0e-9;
+        let jj: i64 = 0;
+        while jj < max_col {
+            if T[jj] < best {
+                best = T[jj];
+                q = jj;
+            }
+            jj = jj + 1;
+        }
+        if q < 0 {
+            iter = max_iter;
+        } else {
+            let p: i64 = 0 - 1;
+            let best_ratio: f64 = 0.0;
+            let ii: i64 = 1;
+            while ii < height {
+                let val: f64 = T[ii * width + q];
+                if val > 1.0e-12 {
+                    let ratio: f64 = T[ii * width + (width - 1)] / val;
+                    if p < 0 || ratio < best_ratio {
+                        best_ratio = ratio;
+                        p = ii;
+                    }
+                }
+                ii = ii + 1;
+            }
+            if p < 0 {
+                // Unbounded LP; same "no dedicated signal" convention as
+                // simplex_solve.
+                iter = max_iter;
+            } else {
+                let pivot_val: f64 = T[p * width + q];
+                let jc: i64 = 0;
+                while jc < width {
+                    set(T, p * width + jc, T[p * width + jc] / pivot_val);
+                    jc = jc + 1;
+                }
+                let r: i64 = 0;
+                while r < height {
+                    if r != p {
+                        let factor: f64 = T[r * width + q];
+                        if abs(factor) > 1.0e-15 {
+                            let jc2: i64 = 0;
+                            while jc2 < width {
+                                set(T, r * width + jc2, T[r * width + jc2] - factor * T[p * width + jc2]);
+                                jc2 = jc2 + 1;
+                            }
+                        }
+                    }
+                    r = r + 1;
+                }
+                iter = iter + 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Row index (1..height-1) where column `col` is the unique basic
+// variable (exactly one row reads 1.0, every other row including any
+// row outside [1,height) not checked -- callers only ever ask about
+// constraint rows), or -1 if `col` isn't currently basic. Same
+// uniqueness check as simplex_solve's own x-value-extraction loop, reused
+// here to rebuild Phase 2's objective row against whatever the Phase 1
+// basis left behind.
+// NO #[wcet]: the while loop runs `height` times, a runtime parameter.
+#[bounded_stack(bytes=169)]
+fn _simplex_basic_row(T: ref Vec<f64>, width: i64, height: i64, col: i64) -> i64 {
+    let one_row: i64 = 0 - 1;
+    let ones_count: i64 = 0;
+    let is_clean: bool = true;
+    let ri: i64 = 1;
+    while ri < height {
+        let v: f64 = T[ri * width + col];
+        if abs(v - 1.0) < 1.0e-9 {
+            ones_count = ones_count + 1;
+            one_row = ri;
+        } else {
+            if abs(v) > 1.0e-9 { is_clean = false; }
+        }
+        ri = ri + 1;
+    }
+    if ones_count == 1 && is_clean {
+        return one_row;
+    }
+    return 0 - 1;
+}
+
+// Two-phase tableau simplex: maximize c^T x subject to A x <= b, x >= 0,
+// WITHOUT simplex_solve's "b >= 0" restriction -- Phase I finds an
+// initial basic feasible solution first (or determines the LP is
+// infeasible), then Phase II optimizes the real objective from there.
+//
+// Standard two-phase construction: every row gets both a slack variable
+// AND an artificial variable (coefficient +1), after first negating any
+// row with b[i] < 0 so every row's RHS is >= 0 (an algebraically
+// equivalent rewrite of the same constraint -- negating
+// "A_i.x + s_i = b_i" by -1 doesn't change its solution set, it just
+// gives the artificial variable a feasible nonnegative starting value
+// -b[i] on that row). Negating the row also flips s_i's own coefficient
+// to -1 on that row (signs[i] tracks this so the slack column stays
+// consistent with the same physical slack variable pre- and
+// post-negation). Adding an artificial to EVERY row (not just the ones
+// that need it) is uniform and simpler to get right than tracking a
+// variable-sized artificial block, at the cost of n_constraints wasted
+// columns -- the same "correctness > speed, deliberately simpler"
+// tradeoff vani-bignum's long division makes.
+//
+// Phase 1 minimizes sum(artificials) (maximizes -sum(artificials) in
+// this tableau's encoding); its objective row's closed form is
+// row0[x_j] = -sum_i(A_i,j), row0[slack_i] = -signs[i],
+// row0[artificial_i] = 0, row0[RHS] = -sum_i(b_i) -- this is exactly
+// what reducing a fresh (0,...,0,1,...,1,0) objective row against every
+// artificial's own row (each artificial starts basic) works out to,
+// computed directly instead
+// of via a runtime reduction loop. If Phase 1's optimal value isn't ~0,
+// the LP is infeasible -- same "no dedicated signal, just returns a
+// zero vector" convention as simplex_solve's unbounded-LP case.
+//
+// Phase 2 rebuilds row 0 from the real c (0 for slack/artificial
+// columns), then reduces it against whatever Phase 1 left basic in each
+// row via _simplex_basic_row, before running the same pivot loop again
+// restricted to the same n+m columns (artificials can never re-enter).
+//
+// c: length n_vars. A: flat row-major n_constraints x n_vars. b: length
+// n_constraints, ANY sign. Returns the optimal x (length n_vars), or an
+// all-zero Vec if Phase 1 finds the LP infeasible.
+#[bounded_stack(bytes=1065)]
+fn simplex_solve_phase1(c: ref Vec<f64>, A: ref Vec<f64>, b: ref Vec<f64>, n_vars: i64, n_constraints: i64) -> Vec<f64> {
+    let m: i64 = n_constraints;
+    let n: i64 = n_vars;
+    let width: i64 = n + m + m + 1;
+    let height: i64 = m + 1;
+
+    // Row-major-negated copies: A2/b2 are A/b with every b[i] < 0 row
+    // negated so every b2[i] >= 0. signs[i] records which rows were
+    // negated (-1.0) vs left alone (1.0) -- needed below because negating
+    // "A_i.x + s_i = b_i" by -1 also flips the coefficient of s_i itself
+    // (to -1), so this row's slack column must carry signs[i], not a
+    // blanket +1.
+    let A2: Vec<f64> = vec();
+    let b2: Vec<f64> = vec();
+    let signs: Vec<f64> = vec();
+    let i0: i64 = 0;
+    while i0 < m {
+        let sign: f64 = 1.0;
+        if b[i0] < 0.0 {
+            sign = 0.0 - 1.0;
+        }
+        push(mut ref signs, sign);
+        let j0: i64 = 0;
+        while j0 < n {
+            push(mut ref A2, sign * A[i0 * n + j0]);
+            j0 = j0 + 1;
+        }
+        push(mut ref b2, sign * b[i0]);
+        i0 = i0 + 1;
+    }
+
+    let T: Vec<f64> = vec();
+    let k0: i64 = 0;
+    while k0 < height * width {
+        push(mut ref T, 0.0);
+        k0 = k0 + 1;
+    }
+
+    // Constraint rows: x columns, then this row's own slack (signs[i],
+    // see header comment) and artificial (+1) columns, then RHS.
+    let i: i64 = 0;
+    while i < m {
+        let row: i64 = i + 1;
+        let j: i64 = 0;
+        while j < n {
+            set(mut ref T, row * width + j, A2[i * n + j]);
+            j = j + 1;
+        }
+        set(mut ref T, row * width + (n + i), signs[i]);
+        set(mut ref T, row * width + (n + m + i), 1.0);
+        set(mut ref T, row * width + (width - 1), b2[i]);
+        i = i + 1;
+    }
+
+    // Phase 1 objective row, closed form (see function header comment).
+    let j1: i64 = 0;
+    while j1 < n {
+        let s: f64 = 0.0;
+        let ii: i64 = 0;
+        while ii < m {
+            s = s + A2[ii * n + j1];
+            ii = ii + 1;
+        }
+        set(mut ref T, j1, 0.0 - s);
+        j1 = j1 + 1;
+    }
+    let si: i64 = 0;
+    while si < m {
+        set(mut ref T, n + si, 0.0 - signs[si]);
+        si = si + 1;
+    }
+    let sum_b: f64 = 0.0;
+    let bi: i64 = 0;
+    while bi < m {
+        sum_b = sum_b + b2[bi];
+        bi = bi + 1;
+    }
+    set(mut ref T, width - 1, 0.0 - sum_b);
+
+    let max_col: i64 = n + m;
+    let _r1: i64 = _simplex_pivot(mut ref T, width, height, max_col);
+
+    // Phase 1 optimal value (of maximize -sum(artificials)) lives at
+    // row0's RHS; ~0 means sum(artificials) ~0, i.e. feasible.
+    if abs(T[width - 1]) > 1.0e-6 {
+        let zeros: Vec<f64> = vec();
+        let zi: i64 = 0;
+        while zi < n {
+            push(mut ref zeros, 0.0);
+            zi = zi + 1;
+        }
+        return zeros;
+    }
+
+    // Phase 2: fresh objective row from the real c, reduced against
+    // whatever Phase 1 left basic in each row.
+    let row0: Vec<f64> = vec();
+    let jf: i64 = 0;
+    while jf < width {
+        push(mut ref row0, 0.0);
+        jf = jf + 1;
+    }
+    let jc0: i64 = 0;
+    while jc0 < n {
+        set(mut ref row0, jc0, 0.0 - c[jc0]);
+        jc0 = jc0 + 1;
+    }
+    let rr: i64 = 1;
+    while rr < height {
+        // Find the (unique, if any) column basic in row rr, among the
+        // real decision/slack columns -- artificial columns are ignored
+        // here since Phase 2 never assigns them a real cost.
+        let bc: i64 = 0 - 1;
+        let jb: i64 = 0;
+        while jb < max_col {
+            if abs(T[rr * width + jb] - 1.0) < 1.0e-9 {
+                let br: i64 = _simplex_basic_row(ref T, width, height, jb);
+                if br == rr {
+                    bc = jb;
+                }
+            }
+            jb = jb + 1;
+        }
+        if bc >= 0 {
+            let factor: f64 = row0[bc];
+            if abs(factor) > 1.0e-15 {
+                let jc: i64 = 0;
+                while jc < width {
+                    set(mut ref row0, jc, row0[jc] - factor * T[rr * width + jc]);
+                    jc = jc + 1;
+                }
+            }
+        }
+        rr = rr + 1;
+    }
+    let jw: i64 = 0;
+    while jw < width {
+        set(mut ref T, jw, row0[jw]);
+        jw = jw + 1;
+    }
+
+    let _r2: i64 = _simplex_pivot(mut ref T, width, height, max_col);
+
+    // Extract x values -- identical logic to simplex_solve's own final
+    // loop (a decision column is basic iff exactly one row reads 1 and
+    // every other row, including row 0, reads 0).
+    let x: Vec<f64> = vec();
+    let vj: i64 = 0;
+    while vj < n {
+        let one_row: i64 = 0 - 1;
+        let ones_count: i64 = 0;
+        let is_clean: bool = true;
+        let ri: i64 = 0;
+        while ri < height {
+            let v: f64 = T[ri * width + vj];
+            if abs(v - 1.0) < 1.0e-9 {
+                ones_count = ones_count + 1;
+                one_row = ri;
+            } else {
+                if abs(v) > 1.0e-9 { is_clean = false; }
+            }
+            ri = ri + 1;
+        }
+        if ones_count == 1 && is_clean && one_row > 0 {
+            push(mut ref x, T[one_row * width + (width - 1)]);
+        } else {
+            push(mut ref x, 0.0);
+        }
+        vj = vj + 1;
+    }
+    return x;
 }

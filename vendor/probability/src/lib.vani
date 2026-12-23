@@ -35,7 +35,7 @@
 // Ascending comparator for sort_by on Vec<f64> (F64-1, landed in the
 // compiler 2026-07-13). Negative/zero/positive per the strcmp convention.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 31)]
+#[wcet(cycles=37)]
 fn _f64_asc(a: f64, b: f64) -> i64 {
     if a < b { return -1; }
     if a > b { return 1; }
@@ -44,7 +44,7 @@ fn _f64_asc(a: f64, b: f64) -> i64 {
 
 // Sorted ascending copy of xs; does not mutate the caller's Vec. WCET:
 // O(n) copy + sort_by's O(n log n) -- O(n log n).
-#[bounded_stack(bytes = 112)]
+#[bounded_stack(bytes=144)]
 fn _sorted_copy(xs: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let out: Vec<f64> = vec();
@@ -99,7 +99,7 @@ fn std_dev(xs: ref Vec<f64>) -> f64 {
 // Median via sort_by (F64-1 landed 2026-07-13; this used to be an O(n²)
 // insertion sort worked around the missing builtin -- see TODO.md history).
 // WCET dominated by the sort; O(n log n) expected.
-#[bounded_stack(bytes = 208)]
+#[bounded_stack(bytes=240)]
 fn median(xs: ref Vec<f64>) -> f64 {
     let n: i64 = len(xs) as i64;
     if n == 0 { return 0.0; }
@@ -226,8 +226,8 @@ fn weighted_variance(xs: ref Vec<f64>, ws: ref Vec<f64>) -> f64 {
 // Note: i64_binomial(n,k) and i64_factorial(k) are builtins; PMFs/CDFs are not.
 
 // Binomial PMF: P(X=k) = C(n,k) p^k (1−p)^{n−k}. WCET ≈ 200 cycles.
-#[bounded_stack(bytes = 80)]
-#[wcet(cycles = 135)]
+#[bounded_stack(bytes=112)]
+#[wcet(cycles=157)]
 fn binomial_pmf(n: i64, k: i64, p: f64) -> f64 {
     if k < 0 || k > n { return 0.0; }
     let c: f64 = i64_binomial(n, k) as f64;
@@ -236,7 +236,7 @@ fn binomial_pmf(n: i64, k: i64, p: f64) -> f64 {
 
 // Binomial CDF: P(X ≤ k) = Σᵢ₌₀ᵏ binomial_pmf(n,i,p).
 // WCET = (k+1) × 200 cycles.
-#[bounded_stack(bytes = 192)]
+#[bounded_stack(bytes=224)]
 fn binomial_cdf(n: i64, k: i64, p: f64) -> f64 {
     if k < 0 { return 0.0; }
     if k >= n { return 1.0; }
@@ -250,8 +250,8 @@ fn binomial_cdf(n: i64, k: i64, p: f64) -> f64 {
 }
 
 // Poisson PMF: P(X=k) = λ^k e^{−λ} / k!. WCET ≈ 200 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 125)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=187)]
 fn poisson_pmf(lambda: f64, k: i64) -> f64 {
     if k < 0 { return 0.0; }
     return pow(lambda, k as f64) * exp(0.0 - lambda) / (i64_factorial(k) as f64);
@@ -259,7 +259,7 @@ fn poisson_pmf(lambda: f64, k: i64) -> f64 {
 
 // Poisson CDF: P(X ≤ k) = Σᵢ₌₀ᵏ poisson_pmf(λ,i).
 // WCET = (k+1) × 200 cycles.
-#[bounded_stack(bytes = 160)]
+#[bounded_stack(bytes=192)]
 fn poisson_cdf(lambda: f64, k: i64) -> f64 {
     if k < 0 { return 0.0; }
     let s: f64 = 0.0;
@@ -272,16 +272,16 @@ fn poisson_cdf(lambda: f64, k: i64) -> f64 {
 }
 
 // Geometric PMF (trials until first success): P(X=k) = (1−p)^{k−1} p. WCET ≈ 120 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 54)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=65)]
 fn geometric_pmf(p: f64, k: i64) -> f64 {
     if k < 1 { return 0.0; }
     return pow(1.0 - p, (k - 1) as f64) * p;
 }
 
 // Geometric CDF: P(X ≤ k) = 1 − (1−p)^k. WCET ≈ 100 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 51)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=60)]
 fn geometric_cdf(p: f64, k: i64) -> f64 {
     if k < 1 { return 0.0; }
     return 1.0 - pow(1.0 - p, k as f64);
@@ -289,8 +289,8 @@ fn geometric_cdf(p: f64, k: i64) -> f64 {
 
 // Negative binomial PMF: P(X=k) = C(k+r−1, k) p^r (1−p)^k.
 // r = target successes, k = failures before r-th success. WCET ≈ 200 cycles.
-#[bounded_stack(bytes = 80)]
-#[wcet(cycles = 132)]
+#[bounded_stack(bytes=112)]
+#[wcet(cycles=154)]
 fn negative_binomial_pmf(r: i64, k: i64, p: f64) -> f64 {
     if k < 0 { return 0.0; }
     let c: f64 = i64_binomial(k + r - 1, k) as f64;
@@ -300,8 +300,8 @@ fn negative_binomial_pmf(r: i64, k: i64, p: f64) -> f64 {
 // Hypergeometric PMF: P(X=k) = C(K,k) C(N−K, n−k) / C(N,n).
 // N = population size, K = success states, n = draws, k = observed successes.
 // WCET ≈ 400 cycles.
-#[bounded_stack(bytes = 104)]
-#[wcet(cycles = 198)]
+#[bounded_stack(bytes=136)]
+#[wcet(cycles=284)]
 fn hypergeometric_pmf(N: i64, K: i64, n: i64, k: i64) -> f64 {
     if k < 0 || k > K || k > n || n - k > N - K { return 0.0; }
     let num: f64 = (i64_binomial(K, k) as f64) * (i64_binomial(N - K, n - k) as f64);
@@ -314,24 +314,24 @@ fn hypergeometric_pmf(N: i64, K: i64, n: i64, k: i64) -> f64 {
 // Normal distribution: use builtins f64_normal_pdf(x,mean,sd) / f64_normal_cdf(x,mean,sd).
 
 // Exponential PDF: f(x;λ) = λ e^{−λx}, x ≥ 0. WCET ≈ 80 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 57)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=73)]
 fn exponential_pdf(lambda: f64, x: f64) -> f64 {
     if x < 0.0 { return 0.0; }
     return lambda * exp(0.0 - lambda * x);
 }
 
 // Exponential CDF: F(x;λ) = 1 − e^{−λx}. WCET ≈ 80 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 57)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=71)]
 fn exponential_cdf(lambda: f64, x: f64) -> f64 {
     if x < 0.0 { return 0.0; }
     return 1.0 - exp(0.0 - lambda * x);
 }
 
 // Inverse-CDF sample from Exponential(λ): −log(U)/λ, U ~ Uniform(0,1). WCET ≈ 100 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 68)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=125)]
 fn sample_exponential(lambda: f64) -> f64 {
     let u: f64 = rand_f64();
     if u < 1.0e-15 { u = 1.0e-15; }
@@ -340,7 +340,7 @@ fn sample_exponential(lambda: f64) -> f64 {
 
 // Uniform PDF on [a,b]: 1/(b−a) for a ≤ x ≤ b, else 0. WCET ≈ 48 cycles.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 30)]
+#[wcet(cycles=93)]
 fn uniform_pdf(a: f64, b: f64, x: f64) -> f64 {
     if x < a || x > b { return 0.0; }
     return 1.0 / (b - a);
@@ -348,7 +348,7 @@ fn uniform_pdf(a: f64, b: f64, x: f64) -> f64 {
 
 // Uniform CDF: (x−a)/(b−a) clamped to [0,1]. WCET ≈ 48 cycles.
 #[bounded_stack(bytes = 80)]
-#[wcet(cycles = 39)]
+#[wcet(cycles=99)]
 fn uniform_cdf(a: f64, b: f64, x: f64) -> f64 {
     if x <= a { return 0.0; }
     if x >= b { return 1.0; }
@@ -357,8 +357,8 @@ fn uniform_cdf(a: f64, b: f64, x: f64) -> f64 {
 
 // Student's t-PDF with df degrees of freedom. WCET ≈ 300 cycles.
 // Uses builtins f64_tgamma, sqrt, pow.
-#[bounded_stack(bytes = 72)]
-#[wcet(cycles = 177)]
+#[bounded_stack(bytes=104)]
+#[wcet(cycles=455)]
 fn t_pdf(df: f64, x: f64) -> f64 {
     let pi: f64 = 3.141592653589793;
     let c: f64 = f64_tgamma((df + 1.0) / 2.0) / (sqrt(df * pi) * f64_tgamma(df / 2.0));
@@ -367,8 +367,8 @@ fn t_pdf(df: f64, x: f64) -> f64 {
 
 // Beta PDF: f(x;α,β) = x^{α−1}(1−x)^{β−1} / B(α,β), for 0 < x < 1. WCET ≈ 350 cycles.
 // B(α,β) = Γ(α)Γ(β)/Γ(α+β). Uses builtin f64_tgamma.
-#[bounded_stack(bytes = 80)]
-#[wcet(cycles = 223)]
+#[bounded_stack(bytes=112)]
+#[wcet(cycles=356)]
 fn beta_pdf(alpha: f64, beta: f64, x: f64) -> f64 {
     if x <= 0.0 || x >= 1.0 { return 0.0; }
     let B: f64 = f64_tgamma(alpha) * f64_tgamma(beta) / f64_tgamma(alpha + beta);
@@ -377,32 +377,32 @@ fn beta_pdf(alpha: f64, beta: f64, x: f64) -> f64 {
 
 // Chi-squared PDF with k degrees of freedom. WCET ≈ 280 cycles.
 // f(x;k) = x^{k/2−1} e^{−x/2} / (2^{k/2} Γ(k/2)), x > 0.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 167)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=429)]
 fn chi_squared_pdf(k: f64, x: f64) -> f64 {
     if x <= 0.0 { return 0.0; }
     return pow(x, k / 2.0 - 1.0) * exp(0.0 - x / 2.0) / (pow(2.0, k / 2.0) * f64_tgamma(k / 2.0));
 }
 
 // Gamma PDF with shape α and rate β: f(x;α,β) = β^α x^{α−1} e^{−βx} / Γ(α), x > 0. WCET ≈ 280 cycles.
-#[bounded_stack(bytes = 72)]
-#[wcet(cycles = 158)]
+#[bounded_stack(bytes=104)]
+#[wcet(cycles=233)]
 fn gamma_pdf(shape: f64, rate: f64, x: f64) -> f64 {
     if x <= 0.0 { return 0.0; }
     return pow(rate, shape) * pow(x, shape - 1.0) * exp(0.0 - rate * x) / f64_tgamma(shape);
 }
 
 // Laplace PDF: f(x;μ,b) = e^{−|x−μ|/b} / (2b). WCET ≈ 80 cycles.
-#[bounded_stack(bytes = 64)]
-#[wcet(cycles = 56)]
+#[bounded_stack(bytes=96)]
+#[wcet(cycles=169)]
 fn laplace_pdf(mu: f64, b: f64, x: f64) -> f64 {
     return exp(0.0 - abs(x - mu) / b) / (2.0 * b);
 }
 
 // Log-normal PDF: if X = e^Y and Y ~ N(μ,σ²), f(x) = φ(log x; μ,σ) / x, x > 0. WCET ≈ 120 cycles.
 // Uses builtin f64_normal_pdf.
-#[bounded_stack(bytes = 72)]
-#[wcet(cycles = 58)]
+#[bounded_stack(bytes=104)]
+#[wcet(cycles=109)]
 fn log_normal_pdf(mu: f64, sigma: f64, x: f64) -> f64 {
     if x <= 0.0 { return 0.0; }
     return f64_normal_pdf(log(x), mu, sigma) / x;
@@ -461,7 +461,7 @@ fn ols_r_squared(xs: ref Vec<f64>, ys: ref Vec<f64>) -> f64 {
 
 // Shannon entropy H(p) = −Σ pᵢ log₂(pᵢ) [bits]. Uses builtin log2.
 // WCET = n × 32 cycles.
-#[bounded_stack(bytes = 96)]
+#[bounded_stack(bytes=128)]
 fn shannon_entropy(ps: ref Vec<f64>) -> f64 {
     let n: i64 = len(ps) as i64;
     let s: f64 = 0.0;
@@ -476,7 +476,7 @@ fn shannon_entropy(ps: ref Vec<f64>) -> f64 {
 
 // KL divergence D_KL(p‖q) = Σ pᵢ log(pᵢ/qᵢ) [nats]. Uses builtin log.
 // WCET = n × 36 cycles.
-#[bounded_stack(bytes = 112)]
+#[bounded_stack(bytes=144)]
 fn kl_divergence(ps: ref Vec<f64>, qs: ref Vec<f64>) -> f64 {
     let n: i64 = len(ps) as i64;
     let s: f64 = 0.0;
@@ -492,7 +492,7 @@ fn kl_divergence(ps: ref Vec<f64>, qs: ref Vec<f64>) -> f64 {
 
 // Cross-entropy H(p,q) = −Σ pᵢ log(qᵢ) [nats]. Uses builtin log.
 // WCET = n × 36 cycles.
-#[bounded_stack(bytes = 112)]
+#[bounded_stack(bytes=144)]
 fn cross_entropy(ps: ref Vec<f64>, qs: ref Vec<f64>) -> f64 {
     let n: i64 = len(ps) as i64;
     let s: f64 = 0.0;
@@ -509,7 +509,7 @@ fn cross_entropy(ps: ref Vec<f64>, qs: ref Vec<f64>) -> f64 {
 // Rényi entropy H_α(p) = log(Σ pᵢ^α) / (1−α) [nats].
 // At α→1 the limit equals natural-log Shannon entropy; handled separately.
 // WCET = n × 40 cycles.
-#[bounded_stack(bytes = 144)]
+#[bounded_stack(bytes=176)]
 fn renyi_entropy(ps: ref Vec<f64>, alpha: f64) -> f64 {
     let n: i64 = len(ps) as i64;
     if abs(alpha - 1.0) < 1.0e-12 {
@@ -588,7 +588,7 @@ fn z_stat(xs: ref Vec<f64>, mu0: f64, sigma: f64) -> f64 {
 
 // Conditional probability P(A|B) = P(A∩B) / P(B). Guards P(B) > 0.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 21)]
+#[wcet(cycles=72)]
 fn conditional_prob(p_ab: f64, p_b: f64) -> f64 {
     if p_b < 1.0e-15 { return 0.0; }
     return p_ab / p_b;
@@ -610,7 +610,7 @@ fn law_of_total_prob(priors: ref Vec<f64>, likelihoods: ref Vec<f64>) -> f64 {
 
 // Unnormalised Bayesian posterior: pᵢ = priorᵢ × likelihoodᵢ for each hypothesis.
 // Call normalize_probs() on the result to get a proper distribution. WCET = n × 12 cycles.
-#[bounded_stack(bytes = 120)]
+#[bounded_stack(bytes=152)]
 fn bayes_posterior(priors: ref Vec<f64>, likelihoods: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(priors) as i64;
     let out: Vec<f64> = vec();
@@ -624,7 +624,7 @@ fn bayes_posterior(priors: ref Vec<f64>, likelihoods: ref Vec<f64>) -> Vec<f64> 
 
 // Normalise a Vec so it sums to 1.0. Returns all-zero if the input sums to ~0.
 // WCET = 2n × 10 cycles.
-#[bounded_stack(bytes = 184)]
+#[bounded_stack(bytes=216)]
 fn normalize_probs(ps: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(ps) as i64;
     let s: f64 = 0.0;
@@ -653,7 +653,7 @@ fn normalize_probs(ps: ref Vec<f64>) -> Vec<f64> {
 // Log-space unnormalised posterior: log_pᵢ = log_priorᵢ + log_likelihoodᵢ.
 // Avoids underflow when priors/likelihoods are tiny (many features multiplied
 // together). WCET = n × 10 cycles.
-#[bounded_stack(bytes = 120)]
+#[bounded_stack(bytes=152)]
 fn bayes_log_posterior(log_priors: ref Vec<f64>, log_likelihoods: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(log_priors) as i64;
     let out: Vec<f64> = vec();
@@ -694,7 +694,7 @@ fn naive_bayes_classify(log_priors: ref Vec<f64>, log_likelihoods_flat: ref Vec<
 // Row sums must equal 1.0. A distribution π is a Vec<f64> of length n.
 
 // One Markov step: new_pi[j] = Σᵢ pi[i] × T[i*n+j]. WCET = n² × 12 cycles.
-#[bounded_stack(bytes = 152)]
+#[bounded_stack(bytes=184)]
 fn markov_step(pi: ref Vec<f64>, T: ref Vec<f64>, n: i64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let j: i64 = 0;
@@ -713,7 +713,7 @@ fn markov_step(pi: ref Vec<f64>, T: ref Vec<f64>, n: i64) -> Vec<f64> {
 
 // Total variation distance between two distributions: 0.5 × Σ|πᵢ − qᵢ|.
 // WCET = n × 10 cycles.
-#[bounded_stack(bytes = 96)]
+#[bounded_stack(bytes=128)]
 fn markov_tv_distance(pi: ref Vec<f64>, qi: ref Vec<f64>, n: i64) -> f64 {
     let s: f64 = 0.0;
     let i: i64 = 0;
@@ -726,7 +726,7 @@ fn markov_tv_distance(pi: ref Vec<f64>, qi: ref Vec<f64>, n: i64) -> f64 {
 
 // Apply markov_step `steps` times starting from pi; returns the resulting distribution.
 // steps <= 0 returns a copy of pi unchanged. WCET = steps × n² × 12 cycles.
-#[bounded_stack(bytes = 336)]
+#[bounded_stack(bytes=368)]
 fn markov_run(pi: ref Vec<f64>, T: ref Vec<f64>, n: i64, steps: i64) -> Vec<f64> {
     let cur: Vec<f64> = vec();
     let i: i64 = 0;
@@ -750,7 +750,7 @@ fn markov_run(pi: ref Vec<f64>, T: ref Vec<f64>, n: i64, steps: i64) -> Vec<f64>
 // Stationary distribution via power iteration from a uniform start; stops early once
 // the TV distance between successive iterates drops below tol, else runs max_iter steps.
 // WCET = max_iter × n² × 12 cycles.
-#[bounded_stack(bytes = 376)]
+#[bounded_stack(bytes=408)]
 fn markov_stationary(T: ref Vec<f64>, n: i64, tol: f64, max_iter: i64) -> Vec<f64> {
     let cur: Vec<f64> = vec();
     let u: f64 = 1.0 / (n as f64);
@@ -775,8 +775,8 @@ fn markov_stationary(T: ref Vec<f64>, n: i64, tol: f64, max_iter: i64) -> Vec<f6
 }
 
 // True iff state `state` is absorbing: T[state,state] == 1.0.
-#[bounded_stack(bytes = 57)]
-#[wcet(cycles = 26)]
+#[bounded_stack(bytes=89)]
+#[wcet(cycles=40)]
 fn markov_is_absorbing_state(T: ref Vec<f64>, n: i64, state: i64) -> bool {
     return abs(T[state * n + state] - 1.0) < 1.0e-12;
 }
@@ -784,7 +784,7 @@ fn markov_is_absorbing_state(T: ref Vec<f64>, n: i64, state: i64) -> bool {
 // Steps from a uniform start until TV(π_k, π∞) < eps -- an upper bound on mixing time.
 // Returns max_iter if it never drops below eps in that many steps.
 // WCET = max_iter × n² × 12 cycles (plus one markov_stationary call).
-#[bounded_stack(bytes = 592)]
+#[bounded_stack(bytes=624)]
 fn markov_mixing_steps(T: ref Vec<f64>, n: i64, eps: f64, max_iter: i64) -> i64 {
     let pi_inf: Vec<f64> = markov_stationary(T, n, 1.0e-12, max_iter);
     let cur: Vec<f64> = vec();
@@ -811,7 +811,7 @@ fn markov_mixing_steps(T: ref Vec<f64>, n: i64, eps: f64, max_iter: i64) -> i64 
 
 // Entropy rate of the chain at distribution π: H = −Σᵢ πᵢ Σⱼ T[i,j] log T[i,j] [nats].
 // WCET = n² × 20 cycles.
-#[bounded_stack(bytes = 136)]
+#[bounded_stack(bytes=168)]
 fn markov_entropy_rate(T: ref Vec<f64>, n: i64, pi: ref Vec<f64>) -> f64 {
     let h: f64 = 0.0;
     let i: i64 = 0;
@@ -833,7 +833,7 @@ fn markov_entropy_rate(T: ref Vec<f64>, n: i64, pi: ref Vec<f64>) -> f64 {
 
 // Simple moving average with window `window`; returns a Vec of length n−window+1.
 // Empty Vec if window <= 0 or window > n. WCET = n × window × 10 cycles.
-#[bounded_stack(bytes = 176)]
+#[bounded_stack(bytes=208)]
 fn moving_average(xs: ref Vec<f64>, window: i64) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let out: Vec<f64> = vec();
@@ -854,7 +854,7 @@ fn moving_average(xs: ref Vec<f64>, window: i64) -> Vec<f64> {
 
 // Exponential moving average: ema[0] = xs[0]; ema[i] = alpha×xs[i] + (1−alpha)×ema[i−1].
 // Returns a Vec the same length as xs. WCET = n × 10 cycles.
-#[bounded_stack(bytes = 168)]
+#[bounded_stack(bytes=200)]
 fn ema(xs: ref Vec<f64>, alpha: f64) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let out: Vec<f64> = vec();
@@ -911,7 +911,7 @@ fn acf_vec(xs: ref Vec<f64>, max_lag: i64) -> Vec<f64> {
 
 // First difference: yᵢ = xᵢ₊₁ − xᵢ. Returns a Vec of length n−1 (empty if n < 2).
 // WCET = n × 8 cycles.
-#[bounded_stack(bytes = 136)]
+#[bounded_stack(bytes=168)]
 fn diff_series(xs: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let out: Vec<f64> = vec();
@@ -925,7 +925,7 @@ fn diff_series(xs: ref Vec<f64>) -> Vec<f64> {
 }
 
 // Cumulative sum; returns a Vec the same length as xs. WCET = n × 8 cycles.
-#[bounded_stack(bytes = 128)]
+#[bounded_stack(bytes=160)]
 fn cumsum(xs: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let out: Vec<f64> = vec();
@@ -944,7 +944,7 @@ fn cumsum(xs: ref Vec<f64>) -> Vec<f64> {
 
 // Updated running mean after observing a new value x (count is the count INCLUDING x).
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 28)]
+#[wcet(cycles=85)]
 fn welford_mean_update(old_mean: f64, count: i64, x: f64) -> f64 {
     if count < 1 { return old_mean; }
     return old_mean + (x - old_mean) / (count as f64);
@@ -953,14 +953,14 @@ fn welford_mean_update(old_mean: f64, count: i64, x: f64) -> f64 {
 // Updated M2 (sum of squared deviations from the mean) given the mean before and after
 // this update. Call welford_mean_update() first to get new_mean, then this.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 18)]
+#[wcet(cycles=32)]
 fn welford_m2_update(old_m2: f64, old_mean: f64, new_mean: f64, x: f64) -> f64 {
     return old_m2 + (x - old_mean) * (x - new_mean);
 }
 
 // Bessel-corrected variance from accumulated M2 and count. 0.0 if count < 2.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 25)]
+#[wcet(cycles=76)]
 fn welford_variance(m2: f64, count: i64) -> f64 {
     if count < 2 { return 0.0; }
     return m2 / ((count - 1) as f64);
@@ -1027,7 +1027,7 @@ fn standardize(xs: ref Vec<f64>) -> Vec<f64> {
 // Discrete mutual information I(X;Y) = Σᵢⱼ p(x,y) log(p(x,y)/(p(x)p(y))) [nats].
 // ps_xy is row-major flat nx×ny joint distribution; ps_x length nx, ps_y length ny.
 // WCET = nx×ny × 20 cycles.
-#[bounded_stack(bytes = 144)]
+#[bounded_stack(bytes=176)]
 fn mutual_information_discrete(ps_xy: ref Vec<f64>, ps_x: ref Vec<f64>, ps_y: ref Vec<f64>, nx: i64, ny: i64) -> f64 {
     let s: f64 = 0.0;
     let i: i64 = 0;
@@ -1054,7 +1054,7 @@ fn mutual_information_discrete(ps_xy: ref Vec<f64>, ps_x: ref Vec<f64>, ps_y: re
 
 // Series expansion for the regularised incomplete gamma P(a,x), valid for x <= a+1.
 // WCET ≈ 200 × 20 cycles (iteration cap).
-#[bounded_stack(bytes = 128)]
+#[bounded_stack(bytes=160)]
 fn _gamma_reg_series(a: f64, x: f64) -> f64 {
     let gln: f64 = f64_lgamma(a);
     let ap: f64 = a;
@@ -1073,7 +1073,7 @@ fn _gamma_reg_series(a: f64, x: f64) -> f64 {
 
 // Lentz continued fraction for the regularised incomplete gamma's complement
 // Q(a,x) = 1 - P(a,x), valid for x > a+1. WCET ≈ 200 × 24 cycles.
-#[bounded_stack(bytes = 200)]
+#[bounded_stack(bytes=232)]
 fn _gamma_reg_cf(a: f64, x: f64) -> f64 {
     let gln: f64 = f64_lgamma(a);
     let fpmin: f64 = 1.0e-300;
@@ -1105,7 +1105,7 @@ fn _gamma_reg_cf(a: f64, x: f64) -> f64 {
 // the checker (a `while n < 200` loop -- literal-bounded in practice, but
 // only `for` loops with const bounds get that treatment, same situation
 // as vani-algebra's algebra_cubic_roots_real).
-#[bounded_stack(bytes = 264)]
+#[bounded_stack(bytes=296)]
 fn _gamma_reg(a: f64, x: f64) -> f64 {
     if x <= 0.0 || a <= 0.0 { return 0.0; }
     if x < a + 1.0 {
@@ -1117,14 +1117,14 @@ fn _gamma_reg(a: f64, x: f64) -> f64 {
 
 // Chi-squared CDF with k degrees of freedom: P(k/2, x/2). NO #[wcet]:
 // calls _gamma_reg, unbounded to the checker.
-#[bounded_stack(bytes = 320)]
+#[bounded_stack(bytes=352)]
 fn chi_squared_cdf(k: f64, x: f64) -> f64 {
     return _gamma_reg(k / 2.0, x / 2.0);
 }
 
 // Gamma CDF with shape and rate parameters: P(shape, rate×x). NO #[wcet]:
 // calls _gamma_reg, unbounded to the checker.
-#[bounded_stack(bytes = 328)]
+#[bounded_stack(bytes=360)]
 fn gamma_cdf(shape: f64, rate: f64, x: f64) -> f64 {
     return _gamma_reg(shape, rate * x);
 }
@@ -1132,8 +1132,8 @@ fn gamma_cdf(shape: f64, rate: f64, x: f64) -> f64 {
 // Exponential CDF, exact closed form -- identical to exponential_cdf, listed
 // separately in the v0.3.0 catalog as the "exact" companion to the
 // regularised-incomplete-gamma-based CDFs above.
-#[bounded_stack(bytes = 120)]
-#[wcet(cycles = 69)]
+#[bounded_stack(bytes=152)]
+#[wcet(cycles=83)]
 fn exponential_cdf_exact(lambda: f64, x: f64) -> f64 {
     return exponential_cdf(lambda, x);
 }
@@ -1141,7 +1141,7 @@ fn exponential_cdf_exact(lambda: f64, x: f64) -> f64 {
 // Lentz continued fraction for the regularised incomplete beta function
 // (the piece used by both branches of _beta_reg's symmetry relation).
 // WCET ≈ 200 × 28 cycles.
-#[bounded_stack(bytes = 288)]
+#[bounded_stack(bytes=320)]
 fn _beta_cf(a: f64, b: f64, x: f64) -> f64 {
     let fpmin: f64 = 1.0e-300;
     let qab: f64 = a + b;
@@ -1182,7 +1182,7 @@ fn _beta_cf(a: f64, b: f64, x: f64) -> f64 {
 // x is close to 1. Guards x<=0 -> 0, x>=1 -> 1. NO #[wcet]: calls
 // _beta_cf, unbounded to the checker (same `while m < 200` situation as
 // _gamma_reg_series/_gamma_reg_cf).
-#[bounded_stack(bytes = 376)]
+#[bounded_stack(bytes=408)]
 fn _beta_reg(a: f64, b: f64, x: f64) -> f64 {
     if x <= 0.0 { return 0.0; }
     if x >= 1.0 { return 1.0; }
@@ -1198,7 +1198,7 @@ fn _beta_reg(a: f64, b: f64, x: f64) -> f64 {
 // F(t) = 1 - 0.5×I_x(df/2, 1/2) for t>=0, F(t) = 0.5×I_x(df/2, 1/2) for t<0,
 // where x = df/(df+t²). NO #[wcet]: calls _beta_reg, unbounded to the
 // checker.
-#[bounded_stack(bytes = 448)]
+#[bounded_stack(bytes=480)]
 fn t_cdf(df: f64, t: f64) -> f64 {
     let x: f64 = df / (df + t * t);
     let ib: f64 = _beta_reg(df / 2.0, 0.5, x);
@@ -1211,14 +1211,14 @@ fn t_cdf(df: f64, t: f64) -> f64 {
 
 // Beta distribution CDF: I_x(alpha, beta). NO #[wcet]: calls _beta_reg,
 // unbounded to the checker.
-#[bounded_stack(bytes = 440)]
+#[bounded_stack(bytes=472)]
 fn beta_cdf(alpha: f64, beta: f64, x: f64) -> f64 {
     return _beta_reg(alpha, beta, x);
 }
 
 // F-distribution CDF: I_y(df1/2, df2/2) where y = df1×x / (df1×x + df2).
 // NO #[wcet]: calls _beta_reg, unbounded to the checker.
-#[bounded_stack(bytes = 456)]
+#[bounded_stack(bytes=488)]
 fn f_cdf(df1: f64, df2: f64, x: f64) -> f64 {
     if x <= 0.0 { return 0.0; }
     let y: f64 = df1 * x / (df1 * x + df2);
@@ -1229,28 +1229,28 @@ fn f_cdf(df1: f64, df2: f64, x: f64) -> f64 {
 
 // Two-tailed p-value from a t-statistic: 2 × (1 − t_cdf(df, |t|)). NO
 // #[wcet]: calls t_cdf, unbounded to the checker.
-#[bounded_stack(bytes = 504)]
+#[bounded_stack(bytes=536)]
 fn t_pvalue_two_tailed(t: f64, df: f64) -> f64 {
     return 2.0 * (1.0 - t_cdf(df, abs(t)));
 }
 
 // Upper-tail p-value from a chi-squared statistic: 1 − chi_squared_cdf(df, stat).
 // NO #[wcet]: calls chi_squared_cdf, unbounded to the checker.
-#[bounded_stack(bytes = 376)]
+#[bounded_stack(bytes=408)]
 fn chi_squared_pvalue(stat: f64, df: f64) -> f64 {
     return 1.0 - chi_squared_cdf(df, stat);
 }
 
 // Two-tailed p-value from a z-statistic, using the compiler's normal CDF builtin.
-#[bounded_stack(bytes = 48)]
-#[wcet(cycles = 24)]
+#[bounded_stack(bytes=80)]
+#[wcet(cycles=32)]
 fn z_pvalue_two_tailed(z: f64) -> f64 {
     return 2.0 * (1.0 - f64_normal_cdf(abs(z), 0.0, 1.0));
 }
 
 // Upper-tail p-value from an F-statistic: 1 − f_cdf(df1, df2, f). NO
 // #[wcet]: calls f_cdf, unbounded to the checker.
-#[bounded_stack(bytes = 520)]
+#[bounded_stack(bytes=552)]
 fn f_pvalue(f: f64, df1: f64, df2: f64) -> f64 {
     return 1.0 - f_cdf(df1, df2, f);
 }
@@ -1262,7 +1262,7 @@ fn f_pvalue(f: f64, df1: f64, df2: f64) -> f64 {
 
 // Ordinary least squares fit via the normal equations: β = (XᵀX)⁻¹ Xᵀy.
 // NO #[wcet]: dominated by mat_inv_n's O(n_pred^3) Gauss-Jordan inversion.
-#[bounded_stack(bytes = 704)]
+#[bounded_stack(bytes=736)]
 fn mlr_fit(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     let Xt: Vec<f64> = matrix::mat_transpose(X_flat, n_obs, n_pred);
     let XtX: Vec<f64> = matrix::mat_mul_rect(ref Xt, X_flat, n_pred, n_obs, n_pred);
@@ -1274,13 +1274,13 @@ fn mlr_fit(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Ve
 
 // Predicted values: y-hat = X beta. NO #[wcet]: mat_vec_mul's
 // O(n_obs*n_pred).
-#[bounded_stack(bytes = 248)]
+#[bounded_stack(bytes=280)]
 fn mlr_predict(X_flat: ref Vec<f64>, beta: ref Vec<f64>, n_obs: i64, n_pred: i64) -> Vec<f64> {
     return matrix::mat_vec_mul(X_flat, beta, n_obs, n_pred);
 }
 
 // Residuals: r = y - y_hat. WCET = 20 + n * ~10 cycles.
-#[bounded_stack(bytes = 120)]
+#[bounded_stack(bytes=152)]
 fn mlr_residuals(y: ref Vec<f64>, y_hat: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(y) as i64;
     let out: Vec<f64> = vec();
@@ -1328,7 +1328,7 @@ fn mlr_adj_r_squared(y: ref Vec<f64>, y_hat: ref Vec<f64>, n_pred: i64) -> f64 {
 // Sample covariance matrix of X_flat (row-major n_obs x n_vars), two-pass.
 // Returns a flat n_vars x n_vars matrix. WCET: means pass O(n_vars*n_obs)
 // + covariance pass O(n_vars^2*n_obs) -- O(n_vars^2*n_obs).
-#[bounded_stack(bytes = 264)]
+#[bounded_stack(bytes=296)]
 fn cov_matrix(X_flat: ref Vec<f64>, n_obs: i64, n_vars: i64) -> Vec<f64> {
     let means: Vec<f64> = vec();
     let v: i64 = 0;
@@ -1366,7 +1366,7 @@ fn cov_matrix(X_flat: ref Vec<f64>, n_obs: i64, n_vars: i64) -> Vec<f64> {
 
 // Correlation matrix: cov_matrix standardised by the row/column standard deviations.
 // NO #[wcet]: dominated by cov_matrix's O(n_vars^2*n_obs).
-#[bounded_stack(bytes = 488)]
+#[bounded_stack(bytes=520)]
 fn correlation_matrix(X_flat: ref Vec<f64>, n_obs: i64, n_vars: i64) -> Vec<f64> {
     let cov: Vec<f64> = cov_matrix(X_flat, n_obs, n_vars);
     let stds: Vec<f64> = vec();
@@ -1397,7 +1397,7 @@ fn correlation_matrix(X_flat: ref Vec<f64>, n_obs: i64, n_vars: i64) -> Vec<f64>
 // power iteration from a uniform start. Returns a unit vector; converges early
 // once successive iterates move less than tol. WCET = 20 + n (init) +
 // max_iter * (mat_vec_mul's O(n^2) + O(n) work) -- O(max_iter * n^2).
-#[bounded_stack(bytes = 432)]
+#[bounded_stack(bytes=464)]
 fn pca_power_iter(cov_flat: ref Vec<f64>, n: i64, max_iter: i64, tol: f64) -> Vec<f64> {
     let v: Vec<f64> = vec();
     let i: i64 = 0;
@@ -1430,7 +1430,7 @@ fn pca_power_iter(cov_flat: ref Vec<f64>, n: i64, max_iter: i64, tol: f64) -> Ve
 // is the Rayleigh-quotient eigenvalue estimate. Run pca_power_iter again on the
 // result to get the second principal component. WCET: mat_vec_mul's
 // O(n^2) + vec_outer's O(n^2) + an O(n^2) loop -- O(n^2).
-#[bounded_stack(bytes = 440)]
+#[bounded_stack(bytes=472)]
 fn pca_deflate(cov_flat: ref Vec<f64>, n: i64, pc1: ref Vec<f64>) -> Vec<f64> {
     let cv: Vec<f64> = matrix::mat_vec_mul(cov_flat, pc1, n, n);
     let lambda: f64 = matrix::dot_n(ref cv, pc1, n);
@@ -1449,7 +1449,7 @@ fn pca_deflate(cov_flat: ref Vec<f64>, n: i64, pc1: ref Vec<f64>) -> Vec<f64> {
 // 1D discrete random walk: position[0] = 0, position[i] = position[i-1] + N(0,sigma).
 // Returns a Vec of exactly n_steps positions. WCET = 20 + n_steps *
 // ~15 cycles.
-#[bounded_stack(bytes = 128)]
+#[bounded_stack(bytes=160)]
 fn random_walk_1d(n_steps: i64, sigma: f64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let pos: f64 = 0.0;
@@ -1466,7 +1466,7 @@ fn random_walk_1d(n_steps: i64, sigma: f64) -> Vec<f64> {
 // Geometric Brownian motion path via Euler-Maruyama: S += mu*S*dt + sigma*S*sqrt(dt)*Z.
 // Returns a Vec of exactly n_steps prices starting at s0. WCET = 20 +
 // n_steps * ~15 cycles.
-#[bounded_stack(bytes = 168)]
+#[bounded_stack(bytes=200)]
 fn geometric_brownian(s0: f64, mu: f64, sigma: f64, dt: f64, n_steps: i64) -> Vec<f64> {
     let out: Vec<f64> = vec();
     let s: f64 = s0;
@@ -1487,7 +1487,7 @@ fn geometric_brownian(s0: f64, mu: f64, sigma: f64, dt: f64, n_steps: i64) -> Ve
 // elements [0..n) are the predicted state, [n..n+n^2) are the predicted
 // covariance (row-major). WCET: mat_vec_mul (O(n^2)) + 2 * mat_mul
 // (O(n^3) each) -- O(n^3).
-#[bounded_stack(bytes = 536)]
+#[bounded_stack(bytes=568)]
 fn kalman_predict(x: ref Vec<f64>, P: ref Vec<f64>, F: ref Vec<f64>, Q: ref Vec<f64>, n: i64) -> Vec<f64> {
     let x_pred: Vec<f64> = matrix::mat_vec_mul(F, x, n, n);
     let FP: Vec<f64> = matrix::mat_mul(F, P, n);
@@ -1512,7 +1512,7 @@ fn kalman_predict(x: ref Vec<f64>, P: ref Vec<f64>, F: ref Vec<f64>, Q: ref Vec<
 // packed Vec: elements [0..n) are the updated state, [n..n+n^2) are the
 // updated covariance (row-major). NO #[wcet]: dominated by several
 // mat_mul_rect/mat_mul/mat_inv_n calls -- O(max(n,m)^3).
-#[bounded_stack(bytes = 1064)]
+#[bounded_stack(bytes=1096)]
 fn kalman_update(x: ref Vec<f64>, P: ref Vec<f64>, z: ref Vec<f64>, H: ref Vec<f64>, R: ref Vec<f64>, n: i64, m: i64) -> Vec<f64> {
     let Hx: Vec<f64> = matrix::mat_vec_mul(H, x, m, n);
     let y: Vec<f64> = vec();
@@ -1567,7 +1567,7 @@ fn kalman_update(x: ref Vec<f64>, P: ref Vec<f64>, z: ref Vec<f64>, H: ref Vec<f
 // q-th quantile via linear interpolation between sorted neighbors (R's
 // default "type 7" method). q is clamped to [0,1]. NO #[wcet]: calls
 // _sorted_copy -- O(n log n).
-#[bounded_stack(bytes = 280)]
+#[bounded_stack(bytes=312)]
 fn quantile(xs: ref Vec<f64>, q: f64) -> f64 {
     let n: i64 = len(xs) as i64;
     if n == 0 { return 0.0; }
@@ -1586,14 +1586,14 @@ fn quantile(xs: ref Vec<f64>, q: f64) -> f64 {
 
 // Interquartile range: Q3 - Q1. NO #[wcet]: two quantile calls, each
 // O(n log n).
-#[bounded_stack(bytes = 328)]
+#[bounded_stack(bytes=360)]
 fn iqr(xs: ref Vec<f64>) -> f64 {
     return quantile(xs, 0.75) - quantile(xs, 0.25);
 }
 
 // Most frequent value (sort + scan). Ties broken toward the smaller value.
 // NO #[wcet]: _sorted_copy's O(n log n) + an O(n) scan -- O(n log n).
-#[bounded_stack(bytes = 280)]
+#[bounded_stack(bytes=312)]
 fn mode(xs: ref Vec<f64>) -> f64 {
     let n: i64 = len(xs) as i64;
     if n == 0 { return 0.0; }
@@ -1623,7 +1623,7 @@ fn mode(xs: ref Vec<f64>) -> f64 {
 // + (count equal to x_i, including itself, + 1) / 2. Pairwise O(n²); avoids
 // needing an index-paired sort (Vec<f64> sort_by has no way to carry a
 // parallel index array through the comparator in v1).
-#[bounded_stack(bytes = 168)]
+#[bounded_stack(bytes=200)]
 fn _rank_transform(xs: ref Vec<f64>) -> Vec<f64> {
     let n: i64 = len(xs) as i64;
     let ranks: Vec<f64> = vec();
@@ -1657,7 +1657,7 @@ fn spearman_r(xs: ref Vec<f64>, ys: ref Vec<f64>) -> f64 {
 // sample (tie-averaged), sum the ranks of group 1 (R1), then
 // U = R1 - n1(n1+1)/2. U=0 means group 1 is entirely below group 2.
 // NO #[wcet]: dominated by _rank_transform's O((nx+ny)^2).
-#[bounded_stack(bytes = 360)]
+#[bounded_stack(bytes=392)]
 fn mann_whitney_u_stat(xs: ref Vec<f64>, ys: ref Vec<f64>) -> f64 {
     let nx: i64 = len(xs) as i64;
     let ny: i64 = len(ys) as i64;
@@ -1689,7 +1689,7 @@ fn mann_whitney_u_stat(xs: ref Vec<f64>, ys: ref Vec<f64>) -> f64 {
 // D=0 means identical distributions; D=1 means fully separated samples.
 // NO #[wcet]: outer loop over the n_total pooled points, each doing an
 // O(nx+ny) scan to count -- O((nx+ny)^2).
-#[bounded_stack(bytes = 272)]
+#[bounded_stack(bytes=304)]
 fn kolmogorov_smirnov_stat(xs: ref Vec<f64>, ys: ref Vec<f64>) -> f64 {
     let nx: i64 = len(xs) as i64;
     let ny: i64 = len(ys) as i64;

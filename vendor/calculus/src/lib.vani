@@ -104,7 +104,10 @@ fn integrate_romberg(a: f64, b: f64, ys: ref Vec<f64>, levels: i64) -> f64 {
 // 5-point Gauss-Legendre quadrature on [a, b]; baked-in nodes and weights.
 // WCET = 5 × f_cycles + 100; f_cycles depends on caller's f.
 // bounded_stack = 144 + f's bounded_stack bytes.
-#[wcet(cycles = 152)]
+// 2026-12-22: the budget charges each call of `f` at vanic's default cost for an
+// unknown (function-pointer) callee, since the model now costs calls inside
+// expressions; a caller with a cheap f has a much lower real bound.
+#[wcet(cycles=328)]
 fn integrate_gauss_legendre_5(a: f64, b: f64, f: fn(f64) -> f64) -> f64 {
     let mid: f64 = (a + b) / 2.0;
     let half: f64 = (b - a) / 2.0;
@@ -142,21 +145,21 @@ fn integrate_adaptive_trapz(a: f64, b: f64, f: fn(f64) -> f64, tol: f64) -> f64 
 
 // f'(x) ≈ (f(x+h) - f(x-h)) / 2h.  Error O(h²).
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=74)]
 fn diff_central(f_xmh: f64, f_xph: f64, h: f64) -> f64 {
     return (f_xph - f_xmh) / (2.0 * h);
 }
 
 // f'(x) ≈ (f(x+h) - f(x)) / h.  Error O(h).
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=66)]
 fn diff_forward(f_x: f64, f_xph: f64, h: f64) -> f64 {
     return (f_xph - f_x) / h;
 }
 
 // f''(x) ≈ (f(x-h) - 2f(x) + f(x+h)) / h².
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=88)]
 fn diff_second(f_xmh: f64, f_x: f64, f_xph: f64, h: f64) -> f64 {
     return (f_xmh - 2.0 * f_x + f_xph) / (h * h);
 }
@@ -251,7 +254,7 @@ fn bisect(a: f64, b: f64, f: fn(f64) -> f64, tol: f64, max_iter: i64) -> f64 {
 }
 
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=86)]
 fn secant_step(x0: f64, x1: f64, f_x0: f64, f_x1: f64) -> f64 {
     return x1 - f_x1 * (x1 - x0) / (f_x1 - f_x0);
 }
@@ -281,7 +284,7 @@ fn secant(x0: f64, x1: f64, f: fn(f64) -> f64, tol: f64, max_iter: i64) -> f64 {
 }
 
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=66)]
 fn newton_step(x: f64, f_x: f64, f_prime_x: f64) -> f64 {
     return x - f_x / f_prime_x;
 }
@@ -555,7 +558,7 @@ fn euler_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64) -> Vec<f64> {
 }
 
 #[bounded_stack(bytes = 88)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=105)]
 fn rk4_step(y: f64, h: f64, k1: f64, k2: f64, k3: f64, k4: f64) -> f64 {
     return y + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
 }
@@ -584,7 +587,10 @@ fn rk4_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64) -> Vec<f64> {
 // Dormand-Prince RK45 step (5th-order solution).
 // WCET = 6 × f_cycles + 120 cycles; f_cycles depends on caller's f.
 // bounded_stack = 120 + f's bounded_stack bytes.
-#[wcet(cycles = 321)]
+// 2026-12-22: the budget charges each call of `f` at vanic's default cost for an
+// unknown (function-pointer) callee, since the model now costs calls inside
+// expressions; a caller with a cheap f has a much lower real bound.
+#[wcet(cycles=1745)]
 fn rk45_step(t: f64, y: f64, h: f64, f: fn(f64, f64) -> f64) -> f64 {
     let k1: f64 = f(t, y);
     let k2: f64 = f(t + h / 5.0,        y + h * k1 / 5.0);
@@ -597,7 +603,7 @@ fn rk45_step(t: f64, y: f64, h: f64, f: fn(f64, f64) -> f64) -> f64 {
 
 // Adams-Bashforth 2-step explicit method.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=85)]
 fn adams_bashforth_2(y_curr: f64, f_prev: f64, f_curr: f64, h: f64) -> f64 {
     return y_curr + h * (3.0 * f_curr - f_prev) / 2.0;
 }
@@ -614,12 +620,12 @@ fn adams_bashforth_2(y_curr: f64, f_prev: f64, f_curr: f64, h: f64) -> f64 {
 // solvers exist for (fixed-point iteration on backward Euler is only a
 // contraction for h < 1/|df/dy|, defeating the point of an unconditionally
 // stable method). Each _step function inlines its own Newton loop rather
-// than factoring out a shared g(y)->f64 helper, since vāṇी has no closures
+// than factoring out a shared g(y)->f64 helper, since vāṇī has no closures
 // and g would need to capture y_curr/h/f/t_next.
 
 // One backward Euler step: solves y_next = y_curr + h*f(t_next, y_next)
 // for y_next via Newton's method (central-difference derivative, step eps).
-#[bounded_stack(bytes = 184)]
+#[bounded_stack(bytes=216)]
 fn backward_euler_step(t_next: f64, y_curr: f64, h: f64, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> f64 {
     let eps: f64 = 1.0e-6;
     let y: f64 = y_curr;
@@ -643,7 +649,7 @@ fn backward_euler_step(t_next: f64, y_curr: f64, h: f64, f: fn(f64, f64) -> f64,
 }
 
 // Runs backward_euler_step across every interval in ts.
-#[bounded_stack(bytes = 352)]
+#[bounded_stack(bytes=384)]
 fn backward_euler_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> Vec<f64> {
     let n: i64 = len(ts) as i64;
     let result: Vec<f64> = vec(y0);
@@ -661,7 +667,7 @@ fn backward_euler_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: 
 // One Crank-Nicolson step: solves y_next = y_curr + (h/2)*(f(t_curr,y_curr)
 // + f(t_next,y_next)) for y_next via Newton's method. Second-order accurate
 // (vs. backward Euler's first-order), same unconditional stability.
-#[bounded_stack(bytes = 200)]
+#[bounded_stack(bytes=232)]
 fn crank_nicolson_step(t_curr: f64, y_curr: f64, t_next: f64, h: f64, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> f64 {
     let eps: f64 = 1.0e-6;
     let f_curr: f64 = f(t_curr, y_curr);
@@ -686,7 +692,7 @@ fn crank_nicolson_step(t_curr: f64, y_curr: f64, t_next: f64, h: f64, f: fn(f64,
 }
 
 // Runs crank_nicolson_step across every interval in ts.
-#[bounded_stack(bytes = 368)]
+#[bounded_stack(bytes=400)]
 fn crank_nicolson_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> Vec<f64> {
     let n: i64 = len(ts) as i64;
     let result: Vec<f64> = vec(y0);
@@ -723,7 +729,7 @@ fn crank_nicolson_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: 
 // without a concrete need for it.
 
 // One BDF2 step given the two prior points y_curr (most recent) and y_prev.
-#[bounded_stack(bytes = 200)]
+#[bounded_stack(bytes=232)]
 fn bdf2_step(y_curr: f64, y_prev: f64, t_next: f64, h: f64, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> f64 {
     let eps: f64 = 1.0e-6;
     let rhs: f64 = (4.0 / 3.0) * y_curr - (1.0 / 3.0) * y_prev;
@@ -749,7 +755,7 @@ fn bdf2_step(y_curr: f64, y_prev: f64, t_next: f64, h: f64, f: fn(f64, f64) -> f
 
 // Runs bdf2_step across every interval in ts, bootstrapping the first step
 // with backward_euler_step since BDF2 itself needs two prior points.
-#[bounded_stack(bytes = 424)]
+#[bounded_stack(bytes=456)]
 fn bdf2_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: f64, max_iter: i64) -> Vec<f64> {
     let n: i64 = len(ts) as i64;
     let result: Vec<f64> = vec(y0);
@@ -783,7 +789,10 @@ fn bdf2_solve(y0: f64, ts: ref Vec<f64>, f: fn(f64, f64) -> f64, tol: f64, max_i
 
 // One RK4 step for the paired system y'=v, v'=f(t,y,v). Returns [y_new, v_new].
 #[bounded_stack(bytes = 264)]
-#[wcet(cycles = 329)]
+// 2026-12-22: the budget charges each call of `f` at vanic's default cost for an
+// unknown (function-pointer) callee, since the model now costs calls inside
+// expressions; a caller with a cheap f has a much lower real bound.
+#[wcet(cycles=962)]
 fn bvp_rk4_step(t: f64, y: f64, v: f64, h: f64, f: fn(f64, f64, f64) -> f64) -> Vec<f64> {
     let k1y: f64 = v;
     let k1v: f64 = f(t, y, v);
@@ -804,7 +813,7 @@ fn bvp_rk4_step(t: f64, y: f64, v: f64, h: f64, f: fn(f64, f64, f64) -> f64) -> 
 // Integrates forward from t=a, y=ya, y'=s to t=b using n_steps of
 // bvp_rk4_step. Returns [y(b), y'(b)] only (cheap -- used inside the
 // secant search below); see bvp_shoot_trajectory for the full path.
-#[bounded_stack(bytes = 424)]
+#[bounded_stack(bytes=456)]
 fn bvp_shoot_integrate(a: f64, ya: f64, s: f64, b: f64, n_steps: i64, f: fn(f64, f64, f64) -> f64) -> Vec<f64> {
     let h: f64 = (b - a) / (n_steps as f64);
     let y: f64 = ya;
@@ -826,7 +835,7 @@ fn bvp_shoot_integrate(a: f64, ya: f64, s: f64, b: f64, n_steps: i64, f: fn(f64,
 
 // Same forward integration as bvp_shoot_integrate, but returns the full
 // y(t) trajectory (n_steps+1 values) instead of just the endpoint.
-#[bounded_stack(bytes = 424)]
+#[bounded_stack(bytes=456)]
 fn bvp_shoot_trajectory(a: f64, ya: f64, s: f64, b: f64, n_steps: i64, f: fn(f64, f64, f64) -> f64) -> Vec<f64> {
     let h: f64 = (b - a) / (n_steps as f64);
     let y: f64 = ya;
@@ -849,7 +858,7 @@ fn bvp_shoot_trajectory(a: f64, ya: f64, s: f64, b: f64, n_steps: i64, f: fn(f64
 // starting from guesses s0/s1, until the forward-integrated y(b) is within
 // tol of the target yb. Returns the full y(t) trajectory at the converged
 // slope (n_steps+1 values, matching euler_solve/rk4_solve's convention).
-#[bounded_stack(bytes = 784)]
+#[bounded_stack(bytes=816)]
 fn bvp_shoot_solve(a: f64, b: f64, ya: f64, yb: f64, f: fn(f64, f64, f64) -> f64, s0: f64, s1: f64, n_steps: i64, tol: f64, max_iter: i64) -> Vec<f64> {
     let sa: f64 = s0;
     let sb: f64 = s1;
@@ -882,7 +891,7 @@ fn bvp_shoot_solve(a: f64, b: f64, ya: f64, yb: f64, f: fn(f64, f64, f64) -> f64
 
 // Horner's method: p(x) = c[0] + c[1]x + … + c[n]xⁿ in O(n).
 // WCET = n × 15 cycles (n ≤ 1024).
-#[bounded_stack(bytes = 120)]
+#[bounded_stack(bytes=152)]
 fn poly_eval(coeffs: Vec<f64>, x: f64) -> f64 {
     let n: i64 = len(ref coeffs) as i64;
     if n == 0 {
@@ -899,7 +908,7 @@ fn poly_eval(coeffs: Vec<f64>, x: f64) -> f64 {
 
 // d/dx [c0 + c1 x + c2 x² + …] = [c1, 2c2, 3c3, …]
 // WCET = n × 40 cycles (n ≤ 1024).
-#[bounded_stack(bytes = 152)]
+#[bounded_stack(bytes=184)]
 fn poly_deriv_coeffs(coeffs: Vec<f64>) -> Vec<f64> {
     let n: i64 = len(ref coeffs) as i64;
     if n < 2 {
@@ -916,7 +925,7 @@ fn poly_deriv_coeffs(coeffs: Vec<f64>) -> Vec<f64> {
 
 // Coefficient-wise addition; result length = max(|a|, |b|).
 // WCET = n × 45 cycles (n ≤ 1024).
-#[bounded_stack(bytes = 264)]
+#[bounded_stack(bytes=296)]
 fn poly_add(a: Vec<f64>, b: Vec<f64>) -> Vec<f64> {
     let na: i64 = len(ref a) as i64;
     let nb: i64 = len(ref b) as i64;
@@ -946,7 +955,7 @@ fn poly_add(a: Vec<f64>, b: Vec<f64>) -> Vec<f64> {
 
 // Convolution multiply; result length = |a| + |b| - 1.
 // WCET = n² × 20 cycles (n ≤ 64; typical polynomial degrees).
-#[bounded_stack(bytes = 224)]
+#[bounded_stack(bytes=256)]
 fn poly_mul(a: Vec<f64>, b: Vec<f64>) -> Vec<f64> {
     let na: i64 = len(ref a) as i64;
     let nb: i64 = len(ref b) as i64;
@@ -1142,7 +1151,7 @@ fn kahan_sum(xs: Vec<f64>) -> f64 {
 
 // Prefix sums: result[i] = xs[0] + … + xs[i].
 // WCET = n × 30 cycles (n ≤ 1024).
-#[bounded_stack(bytes = 168)]
+#[bounded_stack(bytes=200)]
 fn partial_sum(xs: Vec<f64>) -> Vec<f64> {
     let n: i64 = len(ref xs) as i64;
     if n == 0 {
@@ -1161,7 +1170,7 @@ fn partial_sum(xs: Vec<f64>) -> Vec<f64> {
 
 // Welford online mean update: call once per new sample x; n is the new count.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 64)]
+#[wcet(cycles=73)]
 fn running_mean_update(mean: f64, x: f64, n: i64) -> f64 {
     return mean + (x - mean) / (n as f64);
 }
