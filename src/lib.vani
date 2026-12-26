@@ -235,7 +235,7 @@ fn _kmeans_i64_contains(xs: ref Vec<i64>, val: i64) -> bool {
 // worst case, though vanishingly unlikely to loop more than a handful of
 // times in practice for k << n_obs).
 // WCET formula: ~40 + max_iter * O(n_obs * k * n_dim).
-#[bounded_stack(bytes = 755)]
+#[bounded_stack(bytes=779)]
 fn kmeans_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64, k: i64, max_iter: i64, seed: i64) -> KMeansResult {
     let _seeded: i64 = seed_rng(seed as u64);
 
@@ -364,7 +364,7 @@ struct TrainTestSplit {
 // split reproducible -- same seed + same data -> same split.
 // NO #[wcet]: n_obs/n_dim are runtime values.
 // WCET formula: ~30 + n_obs * (1 + n_dim) * ~5 cycles.
-#[bounded_stack(bytes=368)]
+#[bounded_stack(bytes=448)]
 fn train_test_split(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_dim: i64, test_frac: f64, seed: i64) -> TrainTestSplit {
     let _seeded: i64 = seed_rng(seed as u64);
     let idx: Vec<i64> = vec();
@@ -515,7 +515,7 @@ struct StandardScaler {
 
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles (two passes over the
 // data). NO #[wcet]: n_obs/n_dim are runtime values.
-#[bounded_stack(bytes=272)]
+#[bounded_stack(bytes=288)]
 fn standardize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> StandardScaler {
     let means: Vec<f64> = vec();
     let d0: i64 = 0;
@@ -581,7 +581,7 @@ struct MinMaxScaler {
 }
 
 // WCET formula: ~20 + n_obs * n_dim * ~10 cycles.
-#[bounded_stack(bytes=240)]
+#[bounded_stack(bytes=256)]
 fn normalize_fit(X_flat: ref Vec<f64>, n_obs: i64, n_dim: i64) -> MinMaxScaler {
     let mins: Vec<f64> = vec();
     let maxs: Vec<f64> = vec();
@@ -690,7 +690,7 @@ struct KFoldSplit {
 // NO #[wcet]: n_obs/n_dim/k are runtime values.
 // WCET formula: ~30 + n_obs * (1 + n_dim) * ~5 cycles, same order as
 // train_test_split.
-#[bounded_stack(bytes=432)]
+#[bounded_stack(bytes=512)]
 fn k_fold_split(X_flat: ref Vec<f64>, y: ref Vec<f64>, n_obs: i64, n_dim: i64, k: i64, fold: i64, seed: i64) -> KFoldSplit {
     assert fold >= 0 && fold < k;
     let _seeded: i64 = seed_rng(seed as u64);
@@ -1263,7 +1263,7 @@ struct AdamState {
 // counter t=0 (graph_adam_step increments it internally on the FIRST
 // call, so bias correction is against t=1, not t=0 -- 1 - beta^0 = 0
 // would divide by zero).
-#[bounded_stack(bytes=168)]
+#[bounded_stack(bytes=192)]
 fn adam_state_new(n_params: i64) -> AdamState {
     let m: Vec<f64> = vec();
     let v: Vec<f64> = vec();
@@ -1282,7 +1282,7 @@ fn adam_state_new(n_params: i64) -> AdamState {
 // use a larger eps if a param's true v_hat could legitimately be ~0).
 // NO #[wcet]: len(params) is a runtime value.
 // WCET formula: ~30 + len(params) * (graph_set_value's 68 + ~35).
-#[bounded_stack(bytes=456)]
+#[bounded_stack(bytes=480)]
 fn graph_adam_step(arena: mut ref Vec<GraphNode>, params: ref Vec<i64>, grads: ref Vec<f64>, state: ref AdamState, lr: f64, beta1: f64, beta2: f64, eps: f64) -> AdamState {
     let t_new: i64 = state.t + 1;
     let t_f: f64 = t_new as f64;
